@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>КонтрКОД — редактор кода</title>
+    <link rel="stylesheet" href="code-editor.css">
+    <link rel="stylesheet" href="demo.css">
+    <script src="vendor/highlight/highlight.min.js"></script>
+    <script src="vendor/highlight/arduino.min.js"></script>
+</head>
+<body>
+    <main class="demo-page">
+        <header class="demo-header">
+            <h1>Редактор кода kontrLibs/code-editor</h1>
+            <p>Автономная демонстрация библиотеки: подсветка, номера строк, автодополнение, ошибки и подсветка строки извне.</p>
+        </header>
+
+        <div class="demo-controls">
+            <label class="demo-check">
+                <input type="checkbox" id="toggleErrors" checked>
+                <span>Ошибки</span>
+            </label>
+            <label class="demo-check">
+                <input type="checkbox" id="toggleStatus" checked>
+                <span>Нижняя строка</span>
+            </label>
+            <span class="demo-controls-sep" aria-hidden="true"></span>
+            <label class="demo-line">
+                <span>Строка</span>
+                <input type="number" id="highlightLineInput" min="1" value="11">
+            </label>
+            <button type="button" id="highlightLineBtn">Подсветить</button>
+            <button type="button" id="clearLineBtn">Снять</button>
+        </div>
+
+        <div id="editorHost" class="demo-editor"></div>
+
+        <p class="demo-hint">
+            Введите, например, <code>pin</code> или <code>Serial.</code> для подсказок.
+            Ошибка без точки с запятой подсветится через полсекунды.
+            Горячие клавиши: <code>Ctrl+.</code> — следующая ошибка,
+            <code>Ctrl+Shift+.</code> — предыдущая.
+        </p>
+    </main>
+
+    <script type="module">
+        import { CodeEditor } from './src/index.js';
+
+        const demoCode = `#include <Arduino.h>
+
+const int ledPin = 13;
+
+void setup() {
+  pinMode(ledPin, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  digitalWrite(ledPin, HIGH);
+  delay(500);
+  digitalWrite(ledPin, LOW);
+  delay(500);
+}`;
+
+        const editor = CodeEditor.mount(document.getElementById('editorHost'), {
+            value: demoCode,
+            placeholder: 'Введите Arduino-код…'
+        });
+
+        const errorsToggle = document.getElementById('toggleErrors');
+        const statusToggle = document.getElementById('toggleStatus');
+        const lineInput = document.getElementById('highlightLineInput');
+
+        errorsToggle.addEventListener('change', () => {
+            editor.setShowErrors(errorsToggle.checked);
+        });
+        statusToggle.addEventListener('change', () => {
+            editor.setShowStatusBar(statusToggle.checked);
+        });
+        document.getElementById('highlightLineBtn').addEventListener('click', () => {
+            editor.setHighlightedLine(Number(lineInput.value));
+        });
+        document.getElementById('clearLineBtn').addEventListener('click', () => {
+            editor.clearHighlightedLine();
+        });
+
+        window.codeEditorDemo = editor;
+    </script>
+</body>
+</html>

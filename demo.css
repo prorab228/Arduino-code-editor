@@ -1,0 +1,119 @@
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    height: 100%;
+}
+
+body {
+    margin: 0;
+    background: #181818;
+    color: #e0e0e0;
+    font-family: 'Segoe UI', 'Roboto', Arial, sans-serif;
+}
+
+.demo-page {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px 20px 32px;
+}
+
+.demo-header h1 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    font-weight: 600;
+}
+
+.demo-header p {
+    margin: 0 0 18px;
+    color: #a0a0a0;
+    font-size: 14px;
+}
+
+.demo-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    margin: 0 0 12px;
+    color: #c8c8c8;
+    font-size: 13px;
+}
+
+.demo-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.demo-check input {
+    margin: 0;
+    accent-color: #007acc;
+}
+
+.demo-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.demo-line input {
+    width: 64px;
+    padding: 4px 6px;
+    border: 1px solid #3c3c3c;
+    border-radius: 4px;
+    background: #252526;
+    color: #e0e0e0;
+    font: inherit;
+}
+
+.demo-controls-sep {
+    width: 1px;
+    height: 20px;
+    background: #3c3c3c;
+}
+
+.demo-controls button {
+    padding: 5px 10px;
+    border: 1px solid #3c3c3c;
+    border-radius: 4px;
+    background: #252526;
+    color: #e0e0e0;
+    font: inherit;
+    cursor: pointer;
+}
+
+.demo-controls button:hover {
+    border-color: #007acc;
+    background: #2d3d4f;
+}
+
+.demo-controls button:focus-visible,
+.demo-check input:focus-visible,
+.demo-line input:focus-visible {
+    outline: 2px solid #4fc3f7;
+    outline-offset: 1px;
+}
+
+.demo-editor {
+    height: min(62vh, 640px);
+    min-height: 360px;
+    border: 1px solid #3c3c3c;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.demo-hint {
+    margin: 14px 0 0;
+    color: #8a8a8a;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.demo-hint code {
+    color: #d4d4d4;
+    font-family: Consolas, monospace;
+}
