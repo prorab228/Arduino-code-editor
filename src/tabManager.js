@@ -1,11 +1,16 @@
 // --- ES module imports
 import { stripMultilineCommentPrefix } from './codeText.js';
+import { CodeFormatter } from './codeFormatter.js';
 
 // tabManager.js - улучшенная версия с правильной обработкой областей видимости
 export class TabManager {
-    constructor() {
-        this.indentSize = 2;
+    constructor(options = {}) {
+        const indentSize = Number(options.indentSize);
+        this.indentSize = Number.isFinite(indentSize) && indentSize > 0
+            ? Math.min(8, Math.trunc(indentSize))
+            : 2;
         this.indentString = ' '.repeat(this.indentSize);
+        this.formatter = new CodeFormatter({ indentSize: this.indentSize });
     }
 
 //    insertTab(editor) {
@@ -207,52 +212,6 @@ export class TabManager {
         return true;
     }
 
-    // Автоматическое закрытие блоков кода
-    autoCloseCodeBlock(editor, blockType) {
-        const cursorPos = editor.selectionStart;
-        const value = editor.value;
-
-        let blockContent = '';
-        let cursorOffset = 0;
-
-        switch (blockType) {
-            case 'if':
-                blockContent = 'if () {\n    \n}';
-                cursorOffset = -3;
-                break;
-            case 'for':
-                blockContent = 'for (int i = 0; i < ; i++) {\n    \n}';
-                cursorOffset = -17;
-                break;
-            case 'while':
-                blockContent = 'while () {\n    \n}';
-                cursorOffset = -3;
-                break;
-            case 'do':
-                blockContent = 'do {\n    \n} while ();';
-                cursorOffset = -3;
-                break;
-            case 'switch':
-                blockContent = 'switch () {\n    case :\n        break;\n    default:\n        break;\n}';
-                cursorOffset = -3;
-                break;
-            case 'function':
-                blockContent = 'void functionName() {\n    \n}';
-                cursorOffset = -14;
-                break;
-            default:
-                return false;
-        }
-
-        editor.value = value.substring(0, cursorPos) +
-                      blockContent +
-                      value.substring(cursorPos);
-
-        editor.selectionStart = editor.selectionEnd = cursorPos + blockContent.length + cursorOffset;
-
-        return true;
-    }
-
     // Умное определение контекста для автодополнения
     getCurrentContext(editor) {
         const cursorPos = editor.selectionStart;
@@ -392,136 +351,13 @@ export class TabManager {
         return 'global';
     }
 
-    // Форматирование кода (только внутри функций)
+    // Форматирование кода. Реализация вынесена в общий CodeFormatter,
+    // чтобы редактор и внешние хосты использовали один и тот же алгоритм.
     formatCode(editor) {
-        const value = editor.value;
-        const lines = value.split('\n');
-        let indentLevel = 0;
-        let formattedLines = [];
-        let inMultiLineComment = false;
-        let inFunction = false;
-        let functionBraceCount = 0;
-
-        for (let i = 0; i < lines.length; i++) {
-            let line = lines[i].trim();
-            const originalLine = lines[i];
-
-            // Пропускаем пустые строки
-            if (line === '') {
-                formattedLines.push('');
-                continue;
-            }
-
-            // Обработка многострочных комментариев
-            if (inMultiLineComment) {
-                formattedLines.push(' '.repeat(indentLevel * this.indentSize) + originalLine.trim());
-                if (line.includes('*/')) {
-                    inMultiLineComment = false;
-                }
-                continue;
-            }
-
-            if (line.startsWith('/*')) {
-                inMultiLineComment = true;
-                formattedLines.push(' '.repeat(indentLevel * this.indentSize) + originalLine.trim());
-                continue;
-            }
-
-            // Пропускаем однострочные комментарии
-            if (line.startsWith('//')) {
-                formattedLines.push(' '.repeat(indentLevel * this.indentSize) + originalLine.trim());
-                continue;
-            }
-
-            // Проверяем, находимся ли мы внутри функции
-            if (!inFunction && this.isFunctionDeclaration(line)) {
-                inFunction = true;
-                functionBraceCount = 0;
-            }
-
-            // Если не внутри функции, не форматируем отступы
-            if (!inFunction) {
-                formattedLines.push(originalLine);
-                continue;
-            }
-
-            // Уменьшаем отступ перед закрывающими скобками
-            if (line.startsWith('}') || line.startsWith(')') || line.startsWith(']')) {
-                indentLevel = Math.max(0, indentLevel - 1);
-            }
-
-            // Добавляем строку с текущим отступом
-            formattedLines.push(' '.repeat(indentLevel * this.indentSize) + line);
-
-            // Увеличиваем отстав после открывающих скобок
-            if (line.endsWith('{') || line.endsWith('(') || line.endsWith('[')) {
-                indentLevel++;
-
-                // Если это фигурная скобка, увеличиваем счетчик
-                if (line.endsWith('{')) {
-                    functionBraceCount++;
-                }
-            }
-
-            // Уменьшаем отступ для else, catch и т.д.
-            if (line.startsWith('else') || line.startsWith('catch') ||
-                line.startsWith('case') || line.startsWith('default')) {
-                indentLevel = Math.max(0, indentLevel - 1);
-                // Переформатируем строку с новым отступом
-                formattedLines[formattedLines.length - 1] = ' '.repeat(indentLevel * this.indentSize) + line;
-            }
-
-            // Проверяем, закончилась ли функция
-            if (line.startsWith('}') && inFunction) {
-                functionBraceCount--;
-                if (functionBraceCount === 0) {
-                    inFunction = false;
-                }
-            }
-        }
-
-        editor.value = formattedLines.join('\n');
-        return true;
-    }
-
-    // Умная вставка - определяет контекст и вставляет соответствующий блок
-    smartInsert(editor, text) {
-        const context = this.getCurrentContext(editor);
-        const cursorPos = editor.selectionStart;
-        const value = editor.value;
-
-        // Если находимся в строке или комментарии, вставляем как есть
-        if (context.inString || context.inComment) {
-            editor.value = value.substring(0, cursorPos) + text + value.substring(cursorPos);
-            editor.selectionStart = editor.selectionEnd = cursorPos + text.length;
-            return true;
-        }
-
-        // Если не внутри функции, вставляем как есть
-        if (!context.insideFunction) {
-            editor.value = value.substring(0, cursorPos) + text + value.substring(cursorPos);
-            editor.selectionStart = editor.selectionEnd = cursorPos + text.length;
-            return true;
-        }
-
-        // Автоматическое закрытие блоков для ключевых слов
-        const blockKeywords = {
-            'if': 'if',
-            'for': 'for',
-            'while': 'while',
-            'do': 'do',
-            'switch': 'switch'
-        };
-
-        for (const [keyword, blockType] of Object.entries(blockKeywords)) {
-            if (text.trim() === keyword) {
-                return this.autoCloseCodeBlock(editor, blockType);
-            }
-        }
-
-        // Обычная вставка
-        editor.value = value.substring(0, cursorPos) + text + value.substring(cursorPos);
-        editor.selectionStart = editor.selectionEnd = cursorPos + text.length;
+        if (!editor) return false;
+        const formatted = this.formatter.format(editor.value);
+        if (formatted === editor.value) return false;
+        editor.value = formatted;
         return true;
     }
 

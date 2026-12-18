@@ -2,11 +2,13 @@
 import { CoreArduinoProvider } from './coreArduinoProvider.js';
 import { UserCodeProvider } from './userCodeProvider.js';
 import { EnhancedDynamicLibraryProvider } from './EnhancedDynamicLibraryProvider.js';
+import { CompletionProvider, expandSnippetBody } from './completionProvider.js';
 
 export class AutocompleteManager {
     constructor(options = {}) {
         this.editor = options.editor || null;
         this.onRefresh = typeof options.onRefresh === 'function' ? options.onRefresh : null;
+        this.onChange = typeof options.onChange === 'function' ? options.onChange : null;
         this.resolveProjectPath = typeof options.resolveProjectPath === 'function'
             ? options.resolveProjectPath
             : () => '.';
@@ -18,9 +20,16 @@ export class AutocompleteManager {
         this.currentSuggestions = [];
         this.libraryProviderInitialized = false;
 
+        this.completionProvider = new CompletionProvider({
+            includeDefaultSnippets: options.includeDefaultSnippets,
+            completionFiles: options.completionFiles,
+            customCompletions: options.customCompletions
+        });
+
         this.providers = [
             new CoreArduinoProvider(),
-            new UserCodeProvider()
+            new UserCodeProvider(),
+            this.completionProvider
         ];
 
         this.libraryProvider = null;
@@ -156,6 +165,7 @@ handleIncludeAutocomplete(textBeforeCursor, editor) {
 
         // Убираем дубликаты
         this.currentSuggestions = this.removeDuplicateSuggestions(this.currentSuggestions);
+        this.sortSuggestions(currentWord);
 
         console.log(`Found ${this.currentSuggestions.length} suggestions`);
 
@@ -243,6 +253,29 @@ handleIncludeAutocomplete(textBeforeCursor, editor) {
         });
     }
 
+    sortSuggestions(currentWord) {
+        const query = String(currentWord ?? '').toLowerCase();
+        const rank = (suggestion) => {
+            const exact = suggestion.matchText.toLowerCase() === query;
+            if (suggestion.type === 'snippet') return exact ? 0 : 1;
+            if (suggestion.type === 'custom') return exact ? 2 : 3;
+            return 4;
+        };
+
+        this.currentSuggestions.sort((a, b) => rank(a) - rank(b));
+    }
+
+    tryExpandSnippet(editor) {
+        const word = this.getCurrentWord();
+        if (!word || word.includes('.')) return false;
+        const snippet = this.completionProvider.getSnippetByPrefix(word);
+        if (!snippet) return false;
+        const suggestion = this.completionProvider.getSuggestionForSnippet(snippet);
+        if (!suggestion) return false;
+        this.applySuggestion(suggestion, word);
+        return true;
+    }
+
     renderSuggestions(currentWord) {
         this.container.innerHTML = '';
         this.selectedIndex = 0;
@@ -264,13 +297,25 @@ handleIncludeAutocomplete(textBeforeCursor, editor) {
 
         const content = document.createElement('div');
         content.className = 'suggestion-content';
+        const main = document.createElement('div');
+        main.className = 'suggestion-main';
         const text = document.createElement('span');
         text.className = 'suggestion-text';
         text.textContent = suggestion.displayText;
+        main.appendChild(text);
+
+        if (suggestion.detail) {
+            const detail = document.createElement('span');
+            detail.className = 'suggestion-detail';
+            detail.textContent = suggestion.detail;
+            detail.title = suggestion.detail;
+            main.appendChild(detail);
+        }
+
         const typeLabel = document.createElement('span');
         typeLabel.className = 'autocomplete-type';
         typeLabel.textContent = suggestion.typeLabel;
-        content.append(text, typeLabel);
+        content.append(main, typeLabel);
         item.appendChild(content);
 
         item.addEventListener('mouseenter', () => {
@@ -289,7 +334,6 @@ handleIncludeAutocomplete(textBeforeCursor, editor) {
             if (!editor) return;
 
             const cursorPos = editor.selectionStart;
-            const value = editor.value;
             const textBeforeCursor = editor.value.substring(0, cursorPos);
             const textAfterCursor = editor.value.substring(cursorPos);
 
@@ -301,26 +345,25 @@ handleIncludeAutocomplete(textBeforeCursor, editor) {
                 return;
             }
 
-            if (currentWord.includes('.')) {
-                const parts = currentWord.split('.');
-                const objectName = parts[0];
-                const methodPart = parts[1] || '';
+            let insertText = suggestion.insertText;
+            let snippetCursor = null;
+            if (suggestion.isSnippet) {
+                const expanded = expandSnippetBody(insertText);
+                insertText = expanded.text;
+                snippetCursor = expanded.cursor;
+            }
 
-                // Находим позицию точки
+            const cursorAfterInsert = (offset) => snippetCursor !== null
+                ? offset + snippetCursor
+                : offset + insertText.length + (suggestion.cursorOffset || 0);
+
+            if (currentWord.includes('.')) {
                 const dotPos = textBeforeCursor.lastIndexOf('.');
                 if (dotPos !== -1) {
-                    // Заменяем только часть после точки
-                    const newText = textBeforeCursor.substring(0, dotPos + 1) +
-                                  suggestion.insertText +
-                                  textAfterCursor;
-
-                    editor.value = newText;
-
-                    let newCursorPos = dotPos + 1 + suggestion.insertText.length;
-                    if (suggestion.cursorOffset) {
-                        newCursorPos += suggestion.cursorOffset;
-                    }
-
+                    editor.value = textBeforeCursor.substring(0, dotPos + 1) +
+                                   insertText +
+                                   textAfterCursor;
+                    const newCursorPos = cursorAfterInsert(dotPos + 1);
                     editor.selectionStart = editor.selectionEnd = newCursorPos;
 
                     this.refreshEditor();
@@ -330,32 +373,40 @@ handleIncludeAutocomplete(textBeforeCursor, editor) {
                 }
             }
 
-            // Для остальных случаев
-            const wordStart = textBeforeCursor.search(new RegExp('\\b' + this.escapeRegExp(currentWord) + '\\b$'));
-            if (wordStart !== -1) {
-                editor.value = textBeforeCursor.substring(0, wordStart) +
-                              suggestion.insertText +
-                              textAfterCursor;
+            const wordStart = textBeforeCursor.search(
+                new RegExp('\\b' + this.escapeRegExp(currentWord) + '\\b$')
+            );
+            const insertionStart = wordStart !== -1 ? wordStart : cursorPos;
 
-                let newCursorPos = wordStart + suggestion.insertText.length;
-                if (suggestion.cursorOffset) {
-                    newCursorPos += suggestion.cursorOffset;
-                }
-
-                editor.selectionStart = editor.selectionEnd = newCursorPos;
-            } else {
-                // Fallback: вставляем в текущую позицию курсора
-                editor.value = textBeforeCursor + suggestion.insertText + textAfterCursor;
-                let newCursorPos = cursorPos + suggestion.insertText.length;
-                if (suggestion.cursorOffset) {
-                    newCursorPos += suggestion.cursorOffset;
-                }
-                editor.selectionStart = editor.selectionEnd = newCursorPos;
+            if (suggestion.isSnippet) {
+                const lineStart = textBeforeCursor.lastIndexOf('\n') + 1;
+                const baseIndent = (textBeforeCursor.slice(lineStart).match(/^[ \t]*/) || [''])[0];
+                const indented = this.indentSnippetText(insertText, snippetCursor, baseIndent);
+                insertText = indented.text;
+                snippetCursor = indented.cursor;
             }
+
+            editor.value = textBeforeCursor.substring(0, insertionStart) +
+                           insertText +
+                           textAfterCursor;
+
+            const newCursorPos = snippetCursor !== null
+                ? insertionStart + snippetCursor
+                : insertionStart + insertText.length + (suggestion.cursorOffset || 0);
+            editor.selectionStart = editor.selectionEnd = newCursorPos;
 
             this.refreshEditor();
             this.hide();
             editor.focus();
+        }
+
+        indentSnippetText(text, cursor, baseIndent) {
+            if (!baseIndent || !text.includes('\n')) return { text, cursor };
+            const newlinesBeforeCursor = (text.slice(0, cursor).match(/\n/g) || []).length;
+            return {
+                text: text.replace(/\n/g, `\n${baseIndent}`),
+                cursor: cursor + newlinesBeforeCursor * baseIndent.length
+            };
         }
 
         // НОВЫЙ МЕТОД для обработки include подсказок
@@ -396,7 +447,10 @@ handleIncludeAutocomplete(textBeforeCursor, editor) {
         }
 
     refreshEditor() {
-        if (this.onRefresh) this.onRefresh();
+        // onChange — современный путь: уведомляет хост и историю редактора.
+        // onRefresh оставлен для автономного использования менеджера.
+        if (this.onChange) this.onChange();
+        else if (this.onRefresh) this.onRefresh();
     }
 
     getTextWidth(editor, text) {
@@ -551,8 +605,10 @@ handleIncludeAutocomplete(textBeforeCursor, editor) {
     destroy() {
         this.hide();
         this.container.remove();
+        this.providers.forEach((provider) => provider.destroy?.());
         this.providers = [];
         this.libraryProvider = null;
+        this.completionProvider = null;
     }
 }
 

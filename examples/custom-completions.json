@@ -1,0 +1,22 @@
+{
+  "snippets": [
+    {
+      "prefix": "blink",
+      "label": "blink",
+      "detail": "Пример мигания встроенным светодиодом",
+      "body": "digitalWrite(LED_BUILTIN, HIGH);\ndelay(500);\ndigitalWrite(LED_BUILTIN, LOW);\ndelay(500);\n$0"
+    }
+  ],
+  "completions": [
+    {
+      "label": "ledOn",
+      "detail": "Включить встроенный светодиод",
+      "insertText": "digitalWrite(LED_BUILTIN, HIGH)"
+    },
+    {
+      "label": "ledOff",
+      "detail": "Выключить встроенный светодиод",
+      "insertText": "digitalWrite(LED_BUILTIN, LOW)"
+    }
+  ]
+}

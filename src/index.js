@@ -3,3 +3,7 @@ export { AutoBracketHandler } from './autoBracketHandler.js';
 export { AutocompleteManager } from './autocompleteManager.js';
 export { ErrorChecker } from './ErrorChecker.js';
 export { ErrorHighlighter } from './ErrorHighlighter.js';
+export { CodeFormatter, formatArduinoCode, mapOffsetThroughFormat } from './codeFormatter.js';
+export { CompletionProvider, expandSnippetBody } from './completionProvider.js';
+export { SearchReplacePanel } from './searchReplace.js';
+export { MultiCursorManager } from './multiCursor.js';

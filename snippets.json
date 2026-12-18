@@ -1,0 +1,58 @@
+{
+  "snippets": [
+    {
+      "prefix": "setup",
+      "label": "setup",
+      "detail": "Каркас void setup()",
+      "body": "void setup() {\n  $0\n}"
+    },
+    {
+      "prefix": "loop",
+      "label": "loop",
+      "detail": "Каркас void loop()",
+      "body": "void loop() {\n  $0\n}"
+    },
+    {
+      "prefix": "for",
+      "label": "for",
+      "detail": "Цикл for по диапазону",
+      "body": "for (int i = 0; i < 10; i++) {\n  $0\n}"
+    },
+    {
+      "prefix": "if",
+      "label": "if",
+      "detail": "Условие if",
+      "body": "if (${1:condition}) {\n  $0\n}"
+    },
+    {
+      "prefix": "ifelse",
+      "label": "if / else",
+      "detail": "Условие с веткой else",
+      "body": "if (${1:condition}) {\n  $0\n} else {\n  \n}"
+    },
+    {
+      "prefix": "while",
+      "label": "while",
+      "detail": "Цикл while",
+      "body": "while (${1:condition}) {\n  $0\n}"
+    },
+    {
+      "prefix": "switch",
+      "label": "switch",
+      "detail": "Конструкция switch / case",
+      "body": "switch (${1:value}) {\n  case 1:\n    $0\n    break;\n  default:\n    break;\n}"
+    },
+    {
+      "prefix": "function",
+      "label": "function",
+      "detail": "Объявление функции",
+      "body": "void ${1:functionName}() {\n  $0\n}"
+    },
+    {
+      "prefix": "serial",
+      "label": "Serial.begin",
+      "detail": "Инициализация Serial",
+      "body": "Serial.begin(9600);\n$0"
+    }
+  ]
+}

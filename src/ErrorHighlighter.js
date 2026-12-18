@@ -1,6 +1,15 @@
 // --- ES module imports
 import { ErrorChecker } from './ErrorChecker.js';
 
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 export class ErrorHighlighter {
     constructor(options = {}) {
         this.markers = [];
@@ -12,6 +21,8 @@ export class ErrorHighlighter {
         this.showErrors = options.showErrors !== false;
         this.currentEditor = null;
         this.currentIssues = [];
+        this.staticIssues = [];
+        this.externalIssues = new Map();
         this.scrollHandler = null;
         this.resizeObserver = null;
         this.updateTimeout = null;
@@ -29,36 +40,119 @@ export class ErrorHighlighter {
 
     setShowErrors(visible) {
         this.showErrors = Boolean(visible);
-        if (!this.showErrors) {
-            this.clearVisualMarkers();
-            return;
-        }
-        if (this.currentEditor && this.currentIssues.length > 0) {
-            this.clearVisualMarkers();
-            this.displayIssues(this.currentIssues, this.currentEditor);
-            this.updateMarkerPositions(this.currentEditor);
-        }
+        this.renderCurrentIssues();
     }
 
     highlightErrors(code, editorElement) {
-        this.clearErrors();
         this.currentEditor = editorElement;
 
         const results = this.errorChecker.checkCode(code);
-        this.currentIssues = [
+        this.staticIssues = [
             ...results.errors,
             ...results.warnings,
             ...results.infos
         ];
 
-        if (this.showErrors) {
-            this.displayIssues(this.currentIssues, editorElement);
-        }
-        this.updateStatusBar(results);
+        this.refreshCombinedIssues({ bind: true });
+    }
 
-        this.setupScrollHandler(editorElement);
-        this.setupObservers(editorElement);
-        this.updateMarkerPositions(editorElement);
+    normalizeExternalIssues(issues, options = {}) {
+        const source = String(options.source || 'external');
+        const fallbackType = options.type ? String(options.type) : 'runtime';
+        const list = Array.isArray(issues) ? issues : (issues ? [issues] : []);
+        const seen = new Set();
+        const normalized = [];
+        const lineCount = this.currentEditor
+            ? this.currentEditor.value.split('\n').length
+            : Infinity;
+
+        for (const raw of list) {
+            if (!raw || typeof raw !== 'object') continue;
+
+            const line = Math.trunc(Number(raw.line ?? raw.lineNumber));
+            if (!Number.isFinite(line) || line < 1 || line > lineCount) continue;
+
+            const rawColumn = Number(raw.column ?? raw.col ?? raw.columnNumber);
+            const column = Number.isFinite(rawColumn) && rawColumn >= 0
+                ? Math.trunc(rawColumn)
+                : 0;
+
+            const rawSeverity = String(raw.severity ?? raw.level ?? 'error').toLowerCase();
+            const severity = rawSeverity === 'warning' || rawSeverity === 'warn'
+                ? 'warning'
+                : (rawSeverity === 'info' ? 'info' : 'error');
+            const message = raw.message != null
+                ? String(raw.message)
+                : (raw.text != null ? String(raw.text) : 'Ошибка');
+            const type = raw.type ? String(raw.type) : fallbackType;
+            const key = [line, column, severity, type, message].join('\u0000');
+
+            if (seen.has(key)) continue;
+            seen.add(key);
+            normalized.push({ line, column, severity, type, message, source });
+        }
+
+        return normalized;
+    }
+
+    setExternalIssues(source = 'external', issues = [], options = {}) {
+        const sourceKey = String(source || 'external');
+        const normalized = this.normalizeExternalIssues(issues, {
+            source: sourceKey,
+            type: options.type
+        });
+
+        if (normalized.length > 0) this.externalIssues.set(sourceKey, normalized);
+        else this.externalIssues.delete(sourceKey);
+
+        this.refreshCombinedIssues({ bind: true });
+        return normalized.length;
+    }
+
+    clearExternalIssues(source) {
+        if (source == null) this.externalIssues.clear();
+        else this.externalIssues.delete(String(source));
+
+        this.refreshCombinedIssues();
+    }
+
+    combineIssues() {
+        const severityOrder = { error: 0, warning: 1, info: 2 };
+        const lineCount = this.currentEditor
+            ? this.currentEditor.value.split('\n').length
+            : Infinity;
+        const external = [...this.externalIssues.values()]
+            .flat()
+            .filter((issue) => issue.line <= lineCount);
+
+        this.currentIssues = [...this.staticIssues, ...external].sort((a, b) => (
+            (a.line - b.line)
+            || (a.column - b.column)
+            || ((severityOrder[a.severity] ?? 9) - (severityOrder[b.severity] ?? 9))
+        ));
+    }
+
+    getIssuesBySeverity(severity) {
+        return this.currentIssues.filter(issue => issue.severity === severity);
+    }
+
+    renderCurrentIssues() {
+        this.clearVisualMarkers();
+        if (!this.showErrors || !this.currentEditor || this.currentIssues.length === 0) return;
+        this.displayIssues(this.currentIssues, this.currentEditor);
+        this.updateMarkerPositions(this.currentEditor);
+    }
+
+    refreshCombinedIssues({ bind = false } = {}) {
+        this.combineIssues();
+        if (this.currentEditor) {
+            if (bind) {
+                this.setupScrollHandler(this.currentEditor);
+                this.setupObservers(this.currentEditor);
+            }
+            this.renderCurrentIssues();
+        }
+        this.updateStatusBar();
     }
 
     setupObservers(editorElement) {
@@ -76,12 +170,8 @@ export class ErrorHighlighter {
     }
 
     debouncedUpdateMarkers = this.debounce((editorElement) => {
-        if (!this.showErrors) return;
-        if (this.currentIssues.length > 0) {
-            this.clearVisualMarkers();
-            this.displayIssues(this.currentIssues, editorElement);
-            this.updateMarkerPositions(editorElement);
-        }
+        if (this.currentEditor !== editorElement) return;
+        this.renderCurrentIssues();
     }, 100);
 
     setupScrollHandler(editorElement) {
@@ -287,17 +377,22 @@ export class ErrorHighlighter {
             style: 'Стилистическая проблема',
             unused: 'Неиспользуемый код',
             arduino: 'Arduino специфика',
-            quick: 'Возможная ошибка'
+            quick: 'Возможная ошибка',
+            runtime: 'Ошибка исполнения',
+            external: 'Внешняя ошибка'
         };
+        const formatType = (issue) => escapeHtml(typeLabels[issue.type] || issue.type || 'Ошибка');
+        const formatMessage = (issue) => escapeHtml(issue.message);
+        const icon = (issue) => severityIcons[issue.severity] || severityIcons.error;
 
         if (issues.length === 1) {
             const issue = issues[0];
             return `
                 <div class="error-tooltip-single">
-                    <span class="error-tooltip-icon">${severityIcons[issue.severity]}</span>
+                    <span class="error-tooltip-icon">${icon(issue)}</span>
                     <div class="error-tooltip-body">
-                        <div class="error-tooltip-title">${typeLabels[issue.type] || issue.type}</div>
-                        <div class="error-tooltip-message">${issue.message}</div>
+                        <div class="error-tooltip-title">${formatType(issue)}</div>
+                        <div class="error-tooltip-message">${formatMessage(issue)}</div>
                         <div class="error-tooltip-meta">
                             Строка ${issue.line}, позиция ${issue.column + 1}
                         </div>
@@ -313,10 +408,10 @@ export class ErrorHighlighter {
                     ${issues.map(issue => `
                         <div class="error-tooltip-list-item">
                             <div class="error-tooltip-list-head">
-                                <span class="error-tooltip-list-icon">${severityIcons[issue.severity]}</span>
-                                <span class="error-tooltip-list-type">${typeLabels[issue.type] || issue.type}</span>
+                                <span class="error-tooltip-list-icon">${icon(issue)}</span>
+                                <span class="error-tooltip-list-type">${formatType(issue)}</span>
                             </div>
-                            <div class="error-tooltip-list-message">${issue.message}</div>
+                            <div class="error-tooltip-list-message">${formatMessage(issue)}</div>
                         </div>
                     `).join('')}
                 </div>
@@ -370,16 +465,12 @@ export class ErrorHighlighter {
         }, 2000);
     }
 
-    updateStatusBar(results) {
+    updateStatusBar() {
         if (!this.statusBar) return;
-        if (!this.currentEditor || !this.currentEditor.parentNode) {
-            console.warn('Editor not available for status bar update');
-            return;
-        }
 
-        const errorCount = results.errors.length;
-        const warningCount = results.warnings.length;
-        const infoCount = results.infos.length;
+        const errorCount = this.getIssuesBySeverity('error').length;
+        const warningCount = this.getIssuesBySeverity('warning').length;
+        const infoCount = this.getIssuesBySeverity('info').length;
 
         this.statusBar.innerHTML = `
             <div data-tooltip-title='Ошибки' class="status-item ${errorCount > 0 ? 'has-errors' : ''}">
@@ -413,8 +504,7 @@ export class ErrorHighlighter {
         if (errorItem) {
             errorItem.addEventListener('click', () => {
                 if (this.currentEditor) {
-                    const results = this.errorChecker.checkCode(this.currentEditor.value);
-                    this.navigateToNextIssue(results.errors, this.currentEditor);
+                    this.navigateToNextIssue(this.getIssuesBySeverity('error'), this.currentEditor);
                 }
             });
         }
@@ -422,8 +512,7 @@ export class ErrorHighlighter {
         if (warningItem) {
             warningItem.addEventListener('click', () => {
                 if (this.currentEditor) {
-                    const results = this.errorChecker.checkCode(this.currentEditor.value);
-                    this.navigateToNextIssue(results.warnings, this.currentEditor);
+                    this.navigateToNextIssue(this.getIssuesBySeverity('warning'), this.currentEditor);
                 }
             });
         }
@@ -431,8 +520,7 @@ export class ErrorHighlighter {
         if (infoItem) {
             infoItem.addEventListener('click', () => {
                 if (this.currentEditor) {
-                    const results = this.errorChecker.checkCode(this.currentEditor.value);
-                    this.navigateToNextIssue(results.infos, this.currentEditor);
+                    this.navigateToNextIssue(this.getIssuesBySeverity('info'), this.currentEditor);
                 }
             });
         }
@@ -482,7 +570,10 @@ export class ErrorHighlighter {
         }
 
         this.clearVisualMarkers();
+        this.staticIssues = [];
+        this.externalIssues.clear();
         this.currentIssues = [];
+        this.updateStatusBar();
     }
 
     navigateToNextIssue(issues, editorElement) {

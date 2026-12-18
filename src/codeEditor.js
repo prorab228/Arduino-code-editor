@@ -3,6 +3,10 @@ import { AutocompleteManager } from './autocompleteManager.js';
 import { TabManager } from './tabManager.js';
 import { ErrorHighlighter } from './ErrorHighlighter.js';
 import { AutoBracketHandler } from './autoBracketHandler.js';
+import { CodeFormatter, mapOffsetThroughFormat } from './codeFormatter.js';
+import { EditHistory } from './editHistory.js';
+import { SearchReplacePanel } from './searchReplace.js';
+import { MultiCursorManager } from './multiCursor.js';
 
 const resolveElement = (target, fallbackSelector) => {
     if (target === null || target === false) return null;
@@ -10,6 +14,24 @@ const resolveElement = (target, fallbackSelector) => {
         return typeof target === 'string' ? document.querySelector(target) : target;
     }
     return fallbackSelector ? document.querySelector(fallbackSelector) : null;
+};
+
+// Встроенные иконки панели действий. SVG, а не шрифтовые иконки: библиотека
+// остаётся автономной и не зависит от Font Awesome у хоста.
+const TOOLBAR_ICONS = {
+    format: `<svg class="code-editor-action-icon" viewBox="0 0 16 16"
+        aria-hidden="true" focusable="false">
+        <path d="M2 3.5h12M5 6h9M2 8.5h12M5 11h9M2 13.5h7.5"
+            fill="none" stroke="currentColor" stroke-width="1.5"
+            stroke-linecap="round"/>
+    </svg>`,
+    find: `<svg class="code-editor-action-icon" viewBox="0 0 16 16"
+        aria-hidden="true" focusable="false">
+        <circle cx="7" cy="7" r="4.25" fill="none" stroke="currentColor"
+            stroke-width="1.5"/>
+        <path d="M10.25 10.25 14 14" fill="none" stroke="currentColor"
+            stroke-width="1.5" stroke-linecap="round"/>
+    </svg>`
 };
 
 // Редактор кода Arduino: подсветка, номера строк, автодополнение и проверки.
@@ -39,12 +61,29 @@ export class CodeEditor {
         this.initialValue = options.initialValue ?? options.value ?? null;
         this.showErrors = options.showErrors !== false;
         this.showStatusBar = options.showStatusBar !== false;
+        this.showToolbar = options.toolbar !== false;
+        this.completionFiles = options.completionFiles;
+        this.customCompletions = options.customCompletions;
+        this.includeDefaultSnippets = options.includeDefaultSnippets;
         this.highlightedLine = null;
+        this.breakpointsEnabled = options.breakpoints !== false;
+        this.onBreakpointsChange = typeof options.onBreakpointsChange === 'function'
+            ? options.onBreakpointsChange
+            : null;
 
         this._initialized = false;
         this._abortController = null;
+        this._ignoreInputEvents = false;
         this._mountNodes = [];
         this._activeLineOverlay = null;
+        this._toolbar = null;
+        this._pendingExternalErrors = new Map();
+        this._breakpoints = new Set();
+        this.wrapper = null;
+        this.formatter = new CodeFormatter({ indentSize: options.indentSize });
+        this.history = new EditHistory();
+        this.searchPanel = null;
+        this.multiCursor = null;
     }
 
     init() {
@@ -56,12 +95,15 @@ export class CodeEditor {
             : null;
         this.autocomplete = new AutocompleteManager({
             editor: this.editor,
-            onRefresh: () => this.refresh(),
+            onChange: () => this.commitProgrammaticEdit({ source: 'completion' }),
             resolveProjectPath: this.resolveProjectPath,
             platform: this.platform,
-            capabilities: this.capabilities
+            capabilities: this.capabilities,
+            completionFiles: this.completionFiles,
+            customCompletions: this.customCompletions,
+            includeDefaultSnippets: this.includeDefaultSnippets
         });
-        this.tabManager = new TabManager();
+        this.tabManager = new TabManager({ indentSize: this.formatter.indentSize });
         this.errorHighlighter = new ErrorHighlighter({
             statusBar: this.statusBar,
             alert: this.alert,
@@ -72,6 +114,27 @@ export class CodeEditor {
         this._abortController = new AbortController();
 
         this.setupEditor();
+        this.setupToolbar();
+        this.searchPanel = new SearchReplacePanel({
+            editor: this.editor,
+            container: this.wrapper,
+            onChange: ({ source } = {}) => this.commitProgrammaticEdit({
+                source: source || 'search'
+            })
+        });
+        this.multiCursor = new MultiCursorManager({
+            editor: this.editor,
+            container: this.wrapper,
+            indentSize: this.formatter.indentSize,
+            onChange: ({ source, group } = {}) => this.commitProgrammaticEdit({
+                source: source || 'multi-cursor',
+                group: group || null
+            }),
+            onCursorsChange: (count) => {
+                if (count > 0) this.autocomplete?.hide();
+            }
+        });
+
         this.setupEventListeners();
         this.setupErrorHighlighting();
         this.applyStatusBarVisibility();
@@ -80,6 +143,15 @@ export class CodeEditor {
             this.editor.value = this.initialValue;
         }
         this.refresh();
+        if (this._pendingExternalErrors.size > 0) {
+            for (const [source, issues] of this._pendingExternalErrors) {
+                this.errorHighlighter.setExternalIssues(source, issues);
+            }
+            this._pendingExternalErrors.clear();
+            this.forceErrorCheck();
+            this.highlightErrorLines();
+        }
+        this.history.reset(this.getSnapshot());
         this._initialized = true;
         console.log('CodeEditor initialized');
         return this;
@@ -101,6 +173,8 @@ export class CodeEditor {
         if (wrapper && !wrapper.classList.contains('code-editor-wrapper')) {
             wrapper.classList.add('code-editor-wrapper');
         }
+        this.wrapper = wrapper;
+        this.wrapper.classList.toggle('breakpoints-enabled', this.breakpointsEnabled);
         this.editor.classList.add('code-editor-input');
         this.preview.classList.add('code-editor-preview');
 
@@ -109,6 +183,46 @@ export class CodeEditor {
         }
 
         this.updateLineNumbers();
+    }
+
+    setupToolbar() {
+        if (!this.showToolbar || !this.wrapper) return;
+        const toolbar = document.createElement('div');
+        toolbar.className = 'code-editor-actions';
+        toolbar.setAttribute('role', 'toolbar');
+        toolbar.setAttribute('aria-label', 'Действия редактора кода');
+
+        const formatButton = document.createElement('button');
+        formatButton.type = 'button';
+        formatButton.className = 'code-editor-action';
+        formatButton.dataset.action = 'format';
+        formatButton.innerHTML = TOOLBAR_ICONS.format;
+        formatButton.title = 'Форматировать код (Shift+Alt+F)';
+        formatButton.setAttribute('aria-label', 'Форматировать код');
+        formatButton.setAttribute('aria-keyshortcuts', 'Shift+Alt+F');
+
+        const findButton = document.createElement('button');
+        findButton.type = 'button';
+        findButton.className = 'code-editor-action';
+        findButton.dataset.action = 'find';
+        findButton.innerHTML = TOOLBAR_ICONS.find;
+        findButton.title = 'Найти и заменить (Ctrl+F)';
+        findButton.setAttribute('aria-label', 'Найти и заменить');
+        findButton.setAttribute('aria-keyshortcuts', 'Control+F');
+
+        toolbar.append(formatButton, findButton);
+        this.wrapper.appendChild(toolbar);
+        this._toolbar = toolbar;
+        this._mountNodes.push(toolbar);
+
+        const signal = this._abortController.signal;
+        formatButton.addEventListener('click', () => {
+            this.format();
+            this.editor.focus();
+        }, { signal });
+        findButton.addEventListener('click', () => {
+            this.openFind();
+        }, { signal });
     }
 
 
@@ -129,16 +243,23 @@ export class CodeEditor {
 
         const lines = this.editor.value.split('\n');
         const lineCount = lines.length;
+        const breakpointsChanged = this.pruneBreakpoints(lineCount);
 
         let numbersHTML = '';
         for (let i = 1; i <= lineCount; i++) {
-            numbersHTML += `<div class="line-number" data-line="${i}">${i}</div>`;
+            numbersHTML += `<div class="line-number" data-line="${i}">`
+                + `<button type="button" class="line-breakpoint" tabindex="-1"`
+                + ` data-breakpoint-line="${i}" aria-label="Точка останова на строке ${i}"`
+                + ` aria-pressed="false"></button>`
+                + `<span class="line-number-text">${i}</span></div>`;
         }
 
         this.lineNumbers.innerHTML = numbersHTML;
+        this.syncBreakpointMarkers();
         this.syncLineNumbersScroll();
         this.scheduleLineNumbersSync();
         this.updateActiveLine();
+        if (breakpointsChanged) this.notifyBreakpointsChange();
     }
 
     scheduleLineNumbersSync() {
@@ -164,12 +285,38 @@ export class CodeEditor {
 
         // Обработка ввода
         this.editor.addEventListener('input', (e) => {
+            if (this._ignoreInputEvents) return;
+
+            // Если браузер всё же изменил текст в обход обработчиков
+            // мультикурсора (например, drag&drop), дополнительные каретки
+            // больше не соответствуют тексту.
+            if (this.multiCursor?.hasCursors) this.multiCursor.clear();
+
             // Автозакрытие меняет значение редактора и не порождает новый input,
             // поэтому проверки и нумерация должны видеть уже итоговый текст.
             if (this.autoBracket) {
                 this.autoBracket.autoCloseBrackets(e);
             }
+            // Фиксируем состояние до того, как поиск/ошибки могут изменить
+            // выделение через собственные refresh-хуки.
+            this.recordNativeHistory(e);
             this.handleInput(this.editor.value);
+        }, { signal });
+
+        // Нативные Undo/Redo из контекстного меню тоже ведём через историю
+        // редактора, чтобы она не расходилась с браузерной.
+        this.editor.addEventListener('beforeinput', (e) => {
+            if (e.inputType === 'historyUndo') {
+                e.preventDefault();
+                this.handleUndo();
+            } else if (e.inputType === 'historyRedo') {
+                e.preventDefault();
+                this.handleRedo();
+            }
+        }, { signal });
+
+        this.editor.addEventListener('mousedown', () => {
+            this.history?.breakGroup();
         }, { signal });
 
         // Синхронизация скролла
@@ -206,13 +353,6 @@ export class CodeEditor {
             }
         }, { signal });
 
-        // Обработка Backspace для авто-закрытия
-        this.editor.addEventListener('keydown', (e) => {
-            if (e.key === 'Backspace' && this.autoBracket) {
-                this.autoBracket.handleBackspace(e);
-            }
-        }, { signal });
-
         // Горячие клавиши для навигации по ошибкам
         document.addEventListener('keydown', (e) => {
             if (e.ctrlKey && e.key === '.') {
@@ -231,10 +371,22 @@ export class CodeEditor {
             }
         }, { signal });
 
-        // Клик по номеру строки для навигации
+        // Клик по точке слева от номера переключает breakpoint, клик по самому
+        // номеру — переходит к строке.
         this.lineNumbers.addEventListener('click', (e) => {
-            if (e.target.classList.contains('line-number')) {
-                const lineNumber = parseInt(e.target.dataset.line);
+            const breakpointButton = e.target.closest('.line-breakpoint');
+            if (breakpointButton) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!this.breakpointsEnabled) return;
+                this.toggleBreakpoint(Number(breakpointButton.dataset.breakpointLine));
+                this.editor.focus();
+                return;
+            }
+
+            const lineElement = e.target.closest('.line-number');
+            if (lineElement) {
+                const lineNumber = parseInt(lineElement.dataset.line, 10);
                 this.navigateToLine(lineNumber);
             }
         }, { signal });
@@ -317,10 +469,11 @@ export class CodeEditor {
 
     handleInput(code) {
         this.highlightCode(code);
-        console.log('Checking autocomplete...', code);
         this.autocomplete.check(code, this.editor);
         this.updateLineNumbers();
         this.debouncedErrorCheck(code);
+        this.searchPanel?.refresh();
+        this.multiCursor?.update();
 
         // Принудительно обновляем маркеры ошибок
         if (this.errorHighlighter) {
@@ -331,6 +484,51 @@ export class CodeEditor {
     }
 
     handleKeyDown(e) {
+        const ctrl = e.ctrlKey || e.metaKey;
+        const key = e.key.toLowerCase();
+
+        if (ctrl && !e.altKey && key === 'f') {
+            e.preventDefault();
+            this.openFind();
+            return;
+        }
+        if (ctrl && !e.altKey && key === 'h') {
+            e.preventDefault();
+            this.openReplace();
+            return;
+        }
+        if (e.altKey && e.shiftKey && !ctrl && (e.code === 'KeyF' || key === 'f')) {
+            e.preventDefault();
+            this.format();
+            return;
+        }
+        if (e.key === 'F3') {
+            e.preventDefault();
+            if (e.shiftKey) this.findPrevious();
+            else this.findNext();
+            return;
+        }
+        if (ctrl && !e.altKey && key === 'z') {
+            e.preventDefault();
+            if (e.shiftKey) this.handleRedo();
+            else this.handleUndo();
+            return;
+        }
+        if (ctrl && !e.altKey && key === 'y') {
+            e.preventDefault();
+            this.handleRedo();
+            return;
+        }
+
+        if (this.multiCursor?.hasCursors) {
+            if (this.multiCursor.handleKeyDown(e)) return;
+        }
+
+        if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']
+            .includes(e.key)) {
+            this.history?.breakGroup();
+        }
+
         const handledKeys = ['ArrowDown', 'ArrowUp', 'Enter', 'Escape', 'Tab'];
 
         if (this.autocomplete.isVisible && handledKeys.includes(e.key)) {
@@ -344,25 +542,14 @@ export class CodeEditor {
                     this.autocomplete.applySelected();
                 } else {
                     e.preventDefault();
+                    if (!e.shiftKey && this.autocomplete.tryExpandSnippet?.(this.editor)) {
+                        break;
+                    }
+                    const before = this.editor.value;
                     this.tabManager.handleSelectionTab(this.editor, e.shiftKey);
-
-                    this.highlightCode(this.editor.value);
-                    this.updateLineNumbers();
-                    this.debouncedErrorCheck(this.editor.value);
-                }
-                break;
-
-            case 'z':
-                if (e.ctrlKey) {
-                    e.preventDefault();
-                    this.handleUndo();
-                }
-                break;
-
-            case 'y':
-                if (e.ctrlKey) {
-                    e.preventDefault();
-                    this.handleRedo();
+                    if (this.editor.value !== before) {
+                        this.commitProgrammaticEdit({ source: 'indent', group: 'indent' });
+                    }
                 }
                 break;
 
@@ -371,10 +558,10 @@ export class CodeEditor {
                     this.autocomplete.applySelected();
                 } else {
                     e.preventDefault();
-                    if (this.tabManager.handleEnterKey(this.editor)) {
-                        this.highlightCode(this.editor.value);
-                        this.updateLineNumbers();
-                        this.debouncedErrorCheck(this.editor.value);
+                    const before = this.editor.value;
+                    if (this.tabManager.handleEnterKey(this.editor)
+                        && this.editor.value !== before) {
+                        this.commitProgrammaticEdit({ source: 'newline' });
                     }
                 }
                 break;
@@ -394,6 +581,9 @@ export class CodeEditor {
             case 'Escape':
                 if (this.autocomplete.isVisible) {
                     this.autocomplete.hide();
+                } else if (this.searchPanel?.isOpen) {
+                    this.searchPanel.close();
+                    e.preventDefault();
                 } else {
                     // Снимаем выделение
                     const cursorPos = this.editor.selectionEnd;
@@ -406,39 +596,48 @@ export class CodeEditor {
             case ' ':
                 if (e.ctrlKey && !this.autocomplete.isVisible) {
                     e.preventDefault();
+                    if (this.multiCursor?.hasCursors) this.multiCursor.clear();
                     const currentWord = this.autocomplete.getCurrentWord();
-                    if (currentWord) {
-                        this.autocomplete.show(currentWord, this.editor);
-                    } else {
-                        this.autocomplete.show('', this.editor);
-                    }
+                    this.autocomplete.show(currentWord || '', this.editor);
                 }
                 break;
         }
+
+        if (e.key === 'Backspace'
+            && !e.defaultPrevented
+            && !e.ctrlKey
+            && !e.metaKey
+            && this.autoBracket) {
+            const before = this.editor.value;
+            this.autoBracket.handleBackspace(e);
+            if (this.editor.value !== before) {
+                this.commitProgrammaticEdit({ source: 'auto-bracket', group: 'delete' });
+            }
+        }
+    }
+
+    getIssuesBySeverity(severity) {
+        return this.errorHighlighter?.getIssuesBySeverity(severity) || [];
     }
 
     navigateToNextError() {
-        if (!this.editor) return;
-        const results = this.errorHighlighter.errorChecker.checkCode(this.editor.value);
-        this.errorHighlighter.navigateToNextIssue(results.errors, this.editor);
+        if (!this.editor || !this.errorHighlighter) return;
+        this.errorHighlighter.navigateToNextIssue(this.getIssuesBySeverity('error'), this.editor);
     }
 
     navigateToPreviousError() {
-        if (!this.editor) return;
-        const results = this.errorHighlighter.errorChecker.checkCode(this.editor.value);
-        this.navigateToPreviousIssue(results.errors, this.editor);
+        if (!this.editor || !this.errorHighlighter) return;
+        this.navigateToPreviousIssue(this.getIssuesBySeverity('error'), this.editor);
     }
 
     navigateToNextWarning() {
-        if (!this.editor) return;
-        const results = this.errorHighlighter.errorChecker.checkCode(this.editor.value);
-        this.errorHighlighter.navigateToNextIssue(results.warnings, this.editor);
+        if (!this.editor || !this.errorHighlighter) return;
+        this.errorHighlighter.navigateToNextIssue(this.getIssuesBySeverity('warning'), this.editor);
     }
 
     navigateToNextInfo() {
-        if (!this.editor) return;
-        const results = this.errorHighlighter.errorChecker.checkCode(this.editor.value);
-        this.errorHighlighter.navigateToNextIssue(results.infos, this.editor);
+        if (!this.editor || !this.errorHighlighter) return;
+        this.errorHighlighter.navigateToNextIssue(this.getIssuesBySeverity('info'), this.editor);
     }
 
     navigateToPreviousIssue(issues, editorElement) {
@@ -648,14 +847,27 @@ export class CodeEditor {
         if (this.debouncedErrorCheck) {
             this.debouncedErrorCheck(code);
         }
+        this.searchPanel?.refresh();
+        this.multiCursor?.update();
     }
 
     setValue(code) {
-        if (this.editor) {
-            this.clearHighlightedLine();
-            this.editor.value = code;
-            this.refresh();
-        }
+        if (!this.editor) return;
+        this.clearHighlightedLine();
+        this.autocomplete?.hide();
+        this.multiCursor?.clear();
+
+        this._pendingExternalErrors.clear();
+        this.errorHighlighter?.clearExternalIssues();
+
+        const hadBreakpoints = this._breakpoints.size > 0;
+        this._breakpoints.clear();
+        this.syncBreakpointMarkers();
+        if (hadBreakpoints) this.notifyBreakpointsChange();
+
+        this.editor.value = code;
+        this.refresh();
+        this.history.reset(this.getSnapshot());
     }
 
     focus() {
@@ -665,9 +877,48 @@ export class CodeEditor {
     }
 
     clearErrors() {
+        this._pendingExternalErrors.clear();
         if (this.errorHighlighter) {
             this.errorHighlighter.clearErrors();
         }
+        this.highlightErrorLines();
+    }
+
+    /**
+     * Показать ошибки, полученные извне (например, от интерпретатора).
+     * Группы по source можно обновлять и снимать независимо от встроенной
+     * проверки кода. Формат: { line, column?, message, severity?, type? }.
+     * Номера строк — с 1, column — с 0.
+     */
+    setExternalErrors(errors, options = {}) {
+        const source = options.source == null ? 'external' : String(options.source);
+        const list = Array.isArray(errors) ? errors : (errors ? [errors] : []);
+
+        if (!this.errorHighlighter) {
+            if (list.length > 0) this._pendingExternalErrors.set(source, list);
+            else this._pendingExternalErrors.delete(source);
+            return list.length;
+        }
+
+        const accepted = this.errorHighlighter.setExternalIssues(source, list, {
+            type: options.type
+        });
+        if (!this.errorHighlighter.currentEditor) {
+            this.forceErrorCheck();
+        }
+        this.highlightErrorLines();
+        return accepted;
+    }
+
+    clearExternalErrors(source) {
+        if (source == null) this._pendingExternalErrors.clear();
+        else this._pendingExternalErrors.delete(String(source));
+
+        if (this.errorHighlighter) {
+            this.errorHighlighter.clearExternalIssues(source);
+            this.highlightErrorLines();
+        }
+        return this;
     }
 
     forceErrorCheck() {
@@ -676,29 +927,256 @@ export class CodeEditor {
         }
     }
 
+    getBreakpoints() {
+        return [...this._breakpoints].sort((a, b) => a - b);
+    }
+
+    setBreakpoints(lines) {
+        const lineCount = this.editor ? this.editor.value.split('\n').length : 0;
+        const next = new Set();
+        for (const value of Array.isArray(lines) ? lines : []) {
+            const line = Math.trunc(Number(value));
+            if (Number.isFinite(line) && line >= 1 && line <= lineCount) next.add(line);
+        }
+
+        if (next.size === this._breakpoints.size
+            && [...next].every((line) => this._breakpoints.has(line))) {
+            return this;
+        }
+
+        this._breakpoints = next;
+        this.syncBreakpointMarkers();
+        this.notifyBreakpointsChange();
+        return this;
+    }
+
+    addBreakpoint(line) {
+        const value = Math.trunc(Number(line));
+        const lineCount = this.editor ? this.editor.value.split('\n').length : 0;
+        if (!Number.isFinite(value) || value < 1 || value > lineCount) return false;
+        if (this._breakpoints.has(value)) return false;
+
+        this._breakpoints.add(value);
+        this.syncBreakpointMarkers();
+        this.notifyBreakpointsChange();
+        return true;
+    }
+
+    removeBreakpoint(line) {
+        const value = Math.trunc(Number(line));
+        if (!Number.isFinite(value) || !this._breakpoints.has(value)) return false;
+
+        this._breakpoints.delete(value);
+        this.syncBreakpointMarkers();
+        this.notifyBreakpointsChange();
+        return true;
+    }
+
+    toggleBreakpoint(line) {
+        const value = Math.trunc(Number(line));
+        if (!Number.isFinite(value)) return false;
+        if (this._breakpoints.has(value)) {
+            this.removeBreakpoint(value);
+            return false;
+        }
+        this.addBreakpoint(value);
+        return this._breakpoints.has(value);
+    }
+
+    clearBreakpoints() {
+        if (this._breakpoints.size === 0) return this;
+        this._breakpoints.clear();
+        this.syncBreakpointMarkers();
+        this.notifyBreakpointsChange();
+        return this;
+    }
+
+    setBreakpointsEnabled(enabled) {
+        const next = Boolean(enabled);
+        if (this.breakpointsEnabled === next) return this;
+        this.breakpointsEnabled = next;
+        this.wrapper?.classList.toggle('breakpoints-enabled', next);
+        this.syncBreakpointMarkers();
+        return this;
+    }
+
+    isBreakpointsEnabled() {
+        return this.breakpointsEnabled;
+    }
+
+    pruneBreakpoints(lineCount) {
+        let changed = false;
+        for (const line of [...this._breakpoints]) {
+            if (!Number.isInteger(line) || line < 1 || line > lineCount) {
+                this._breakpoints.delete(line);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    syncBreakpointMarkers() {
+        if (!this.lineNumbers) return;
+        const buttons = this.lineNumbers.querySelectorAll('.line-breakpoint');
+        buttons.forEach((button) => {
+            const line = Number(button.dataset.breakpointLine);
+            const active = this._breakpoints.has(line);
+            button.classList.toggle('is-active', active);
+            button.setAttribute('aria-pressed', String(active));
+            button.title = active
+                ? `Снять точку останова со строки ${line}`
+                : `Поставить точку останова на строке ${line}`;
+            const lineNumber = button.closest('.line-number');
+            if (lineNumber) lineNumber.classList.toggle('has-breakpoint', active);
+        });
+    }
+
+    notifyBreakpointsChange() {
+        const breakpoints = this.getBreakpoints();
+        try {
+            this.onBreakpointsChange?.(breakpoints, this);
+        } catch (error) {
+            console.warn('CodeEditor: onBreakpointsChange callback failed:', error);
+        }
+    }
+
+
+    getSnapshot() {
+        if (!this.editor) return null;
+        return {
+            value: this.editor.value,
+            selectionStart: this.editor.selectionStart,
+            selectionEnd: this.editor.selectionEnd
+        };
+    }
+
+    recordNativeHistory(event) {
+        if (!this.history) return;
+        const inputType = event?.inputType || '';
+        let group = null;
+        if (['insertText', 'insertLineBreak', 'insertCompositionText'].includes(inputType)) {
+            group = 'type';
+        } else if (String(inputType).startsWith('delete')) {
+            group = 'delete';
+        }
+        this.history.record(this.getSnapshot(), { group });
+    }
+
+    commitProgrammaticEdit(options = {}) {
+        if (!this.editor) return;
+        const { source = 'edit', group = null } = options;
+        const snapshot = this.getSnapshot();
+
+        this.autocomplete?.hide();
+        this.history?.record(snapshot, { group });
+        this.refresh();
+        this.dispatchProgrammaticInput();
+        return { source };
+    }
+
+    dispatchProgrammaticInput() {
+        if (!this.editor) return;
+        const previous = this._ignoreInputEvents;
+        this._ignoreInputEvents = true;
+        try {
+            try {
+                if (typeof InputEvent === 'function') {
+                    this.editor.dispatchEvent(new InputEvent('input', {
+                        bubbles: true,
+                        composed: true,
+                        inputType: 'insertReplacementText',
+                        data: null
+                    }));
+                } else {
+                    this.editor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+                }
+            } catch (_error) {
+                this.editor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+            }
+        } finally {
+            this._ignoreInputEvents = previous;
+        }
+    }
+
+    applyHistorySnapshot(snapshot) {
+        if (!this.editor || !snapshot) return;
+        this.autocomplete?.hide();
+        this.multiCursor?.clear();
+        this.editor.value = snapshot.value;
+        this.editor.setSelectionRange(snapshot.selectionStart, snapshot.selectionEnd);
+        this.refresh();
+        this.dispatchProgrammaticInput();
+    }
 
     handleUndo() {
-        // Используем команду execCommand для отмены
-        document.execCommand('undo');
-
-        // После отмены обновляем состояние редактора
-        setTimeout(() => {
-            this.highlightCode(this.editor.value);
-            this.updateLineNumbers();
-            this.debouncedErrorCheck(this.editor.value);
-        }, 0);
+        const snapshot = this.history?.undo();
+        if (!snapshot) return false;
+        this.applyHistorySnapshot(snapshot);
+        return true;
     }
 
     handleRedo() {
-        // Используем команду execCommand для повтора
-        document.execCommand('redo');
+        const snapshot = this.history?.redo();
+        if (!snapshot) return false;
+        this.applyHistorySnapshot(snapshot);
+        return true;
+    }
 
-        // После повтора обновляем состояние редактора
-        setTimeout(() => {
-            this.highlightCode(this.editor.value);
-            this.updateLineNumbers();
-            this.debouncedErrorCheck(this.editor.value);
-        }, 0);
+    format() {
+        if (!this.editor || this.editor.readOnly || this.editor.disabled) return false;
+        const before = this.editor.value;
+        const formatted = this.formatter.format(before);
+        if (formatted === before) return false;
+
+        const start = mapOffsetThroughFormat(before, formatted, this.editor.selectionStart);
+        const end = mapOffsetThroughFormat(before, formatted, this.editor.selectionEnd);
+
+        this.multiCursor?.clear();
+        this.autocomplete?.hide();
+        this.editor.value = formatted;
+        this.editor.setSelectionRange(start, end);
+        this.commitProgrammaticEdit({ source: 'format' });
+        return true;
+    }
+
+    formatCode() {
+        return this.format();
+    }
+
+    openFind() {
+        if (!this.searchPanel) return;
+        if (this.multiCursor?.hasCursors) this.multiCursor.clear();
+        this.autocomplete?.hide();
+        this.searchPanel.open({ replace: false });
+    }
+
+    openReplace() {
+        if (!this.searchPanel) return;
+        if (this.multiCursor?.hasCursors) this.multiCursor.clear();
+        this.autocomplete?.hide();
+        this.searchPanel.open({ replace: true });
+    }
+
+    closeFind() {
+        this.searchPanel?.close();
+    }
+
+    findNext() {
+        if (!this.searchPanel) return;
+        if (!this.searchPanel.isOpen) {
+            this.openFind();
+            return;
+        }
+        this.searchPanel.findNext();
+    }
+
+    findPrevious() {
+        if (!this.searchPanel) return;
+        if (!this.searchPanel.isOpen) {
+            this.openFind();
+            return;
+        }
+        this.searchPanel.findPrevious();
     }
 
     destroy() {
@@ -707,11 +1185,19 @@ export class CodeEditor {
             this._abortController = null;
         }
         clearTimeout(this._lineSyncTimer);
+        this.searchPanel?.destroy();
+        this.multiCursor?.destroy();
+        this.searchPanel = null;
+        this.multiCursor = null;
         this.errorHighlighter?.destroy();
         this.autocomplete?.destroy();
+        this.history?.clear();
+        this._pendingExternalErrors?.clear();
+        this._breakpoints?.clear();
         this.lineNumbers?.remove();
         this._activeLineOverlay?.remove();
         this._activeLineOverlay = null;
+        this._toolbar = null;
         for (const node of this._mountNodes) node.remove();
         this._mountNodes = [];
         this._initialized = false;

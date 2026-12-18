@@ -13,7 +13,7 @@
     <main class="demo-page">
         <header class="demo-header">
             <h1>Редактор кода kontrLibs/code-editor</h1>
-            <p>Автономная демонстрация библиотеки: подсветка, номера строк, автодополнение, ошибки и подсветка строки извне.</p>
+            <p>Автономная демонстрация библиотеки: подсветка, номера строк, автодополнение, сниппеты, форматирование, поиск, мультикурсор, внешние ошибки, точки останова и подсветка строки извне.</p>
         </header>
 
         <div class="demo-controls">
@@ -24,6 +24,10 @@
             <label class="demo-check">
                 <input type="checkbox" id="toggleStatus" checked>
                 <span>Нижняя строка</span>
+            </label>
+            <label class="demo-check">
+                <input type="checkbox" id="toggleBreakpoints" checked>
+                <span>Точки останова</span>
             </label>
             <span class="demo-controls-sep" aria-hidden="true"></span>
             <label class="demo-line">
@@ -38,8 +42,16 @@
 
         <p class="demo-hint">
             Введите, например, <code>pin</code> или <code>Serial.</code> для подсказок.
+            Сниппет <code>setup</code> + <code>Tab</code> вставит каркас функции.
+            Пользовательские подсказки: <code>blink</code>, <code>ledOn</code>, <code>ledOff</code>
+            и <code>myBlink</code>.
             Ошибка без точки с запятой подсветится через полсекунды.
-            Горячие клавиши: <code>Ctrl+.</code> — следующая ошибка,
+            Красная точка слева от номера строки — точка останова; её показ
+            отключается переключателем «Точки останова».
+            Горячие клавиши: <code>Shift+Alt+F</code> — форматирование,
+            <code>Ctrl+F</code> / <code>Ctrl+H</code> — поиск и замена,
+            <code>Alt+клик</code> — дополнительные каретки,
+            <code>Ctrl+.</code> — следующая ошибка,
             <code>Ctrl+Shift+.</code> — предыдущая.
         </p>
     </main>
@@ -65,18 +77,34 @@ void loop() {
 
         const editor = CodeEditor.mount(document.getElementById('editorHost'), {
             value: demoCode,
-            placeholder: 'Введите Arduino-код…'
+            placeholder: 'Введите Arduino-код…',
+            completionFiles: [
+                new URL('./examples/custom-completions.json', import.meta.url).href
+            ],
+            customCompletions: [
+                {
+                    label: 'myBlink',
+                    detail: 'Пример inline-подсказки без JSON',
+                    insertText: 'digitalWrite(13, HIGH);\ndelay(500);\ndigitalWrite(13, LOW);'
+                }
+            ]
         });
 
         const errorsToggle = document.getElementById('toggleErrors');
         const statusToggle = document.getElementById('toggleStatus');
+        const breakpointsToggle = document.getElementById('toggleBreakpoints');
         const lineInput = document.getElementById('highlightLineInput');
+
+        editor.addBreakpoint(11);
 
         errorsToggle.addEventListener('change', () => {
             editor.setShowErrors(errorsToggle.checked);
         });
         statusToggle.addEventListener('change', () => {
             editor.setShowStatusBar(statusToggle.checked);
+        });
+        breakpointsToggle.addEventListener('change', () => {
+            editor.setBreakpointsEnabled(breakpointsToggle.checked);
         });
         document.getElementById('highlightLineBtn').addEventListener('click', () => {
             editor.setHighlightedLine(Number(lineInput.value));
