@@ -283,6 +283,14 @@
     color: var(--primary-light, #4fc3f7);
 }
 
+.code-editor-wrapper .code-editor-action.is-copy-success {
+    color: #66bb6a;
+}
+
+.code-editor-wrapper .code-editor-action.is-copy-error {
+    color: #ff6b6b;
+}
+
 .code-editor-wrapper .code-editor-action:focus-visible,
 .code-editor-search-panel button:focus-visible,
 .code-editor-search-panel input:focus-visible {

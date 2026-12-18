@@ -31,6 +31,19 @@ const TOOLBAR_ICONS = {
             stroke-width="1.5"/>
         <path d="M10.25 10.25 14 14" fill="none" stroke="currentColor"
             stroke-width="1.5" stroke-linecap="round"/>
+    </svg>`,
+    copy: `<svg class="code-editor-action-icon" viewBox="0 0 16 16"
+        aria-hidden="true" focusable="false">
+        <rect x="5.5" y="5.5" width="8" height="8" rx="1.2"
+            fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M3.5 10.5h-1a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v1"
+            fill="none" stroke="currentColor" stroke-width="1.5"
+            stroke-linecap="round"/>
+    </svg>`,
+    check: `<svg class="code-editor-action-icon" viewBox="0 0 16 16"
+        aria-hidden="true" focusable="false">
+        <path d="m3 8.5 3.2 3.2L13 4.5" fill="none" stroke="currentColor"
+            stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>`
 };
 
@@ -70,6 +83,9 @@ export class CodeEditor {
         this.onBreakpointsChange = typeof options.onBreakpointsChange === 'function'
             ? options.onBreakpointsChange
             : null;
+        this.onCopyResult = typeof options.onCopyResult === 'function'
+            ? options.onCopyResult
+            : null;
 
         this._initialized = false;
         this._abortController = null;
@@ -77,6 +93,8 @@ export class CodeEditor {
         this._mountNodes = [];
         this._activeLineOverlay = null;
         this._toolbar = null;
+        this._copyButton = null;
+        this._copyFeedbackTimer = null;
         this._pendingExternalErrors = new Map();
         this._breakpoints = new Set();
         this.wrapper = null;
@@ -210,9 +228,18 @@ export class CodeEditor {
         findButton.setAttribute('aria-label', 'Найти и заменить');
         findButton.setAttribute('aria-keyshortcuts', 'Control+F');
 
-        toolbar.append(formatButton, findButton);
+        const copyButton = document.createElement('button');
+        copyButton.type = 'button';
+        copyButton.className = 'code-editor-action';
+        copyButton.dataset.action = 'copy';
+        copyButton.innerHTML = TOOLBAR_ICONS.copy;
+        copyButton.title = 'Копировать код';
+        copyButton.setAttribute('aria-label', 'Копировать код');
+
+        toolbar.append(formatButton, findButton, copyButton);
         this.wrapper.appendChild(toolbar);
         this._toolbar = toolbar;
+        this._copyButton = copyButton;
         this._mountNodes.push(toolbar);
 
         const signal = this._abortController.signal;
@@ -222,6 +249,10 @@ export class CodeEditor {
         }, { signal });
         findButton.addEventListener('click', () => {
             this.openFind();
+        }, { signal });
+        copyButton.addEventListener('click', () => {
+            this.copyCode();
+            this.editor.focus();
         }, { signal });
     }
 
@@ -1143,6 +1174,57 @@ export class CodeEditor {
         return this.format();
     }
 
+    async copyCode() {
+        const code = this.getValue();
+        if (!code.trim()) {
+            this.notifyCopyResult({ copied: false, reason: 'empty' });
+            this.showCopyFeedback('empty');
+            return false;
+        }
+
+        try {
+            await navigator.clipboard.writeText(code);
+            this.notifyCopyResult({ copied: true });
+            this.showCopyFeedback('success');
+            return true;
+        } catch (error) {
+            this.notifyCopyResult({ copied: false, reason: 'error', error });
+            this.showCopyFeedback('error');
+            return false;
+        }
+    }
+
+    notifyCopyResult(result) {
+        try {
+            this.onCopyResult?.(result);
+        } catch (error) {
+            console.warn('CodeEditor: onCopyResult callback failed:', error);
+        }
+    }
+
+    showCopyFeedback(state) {
+        if (!this._copyButton) return;
+        const labels = {
+            success: 'Скопировано',
+            empty: 'Нет кода для копирования',
+            error: 'Не удалось скопировать код'
+        };
+
+        clearTimeout(this._copyFeedbackTimer);
+        this._copyButton.innerHTML = state === 'success' ? TOOLBAR_ICONS.check : TOOLBAR_ICONS.copy;
+        this._copyButton.classList.toggle('is-copy-success', state === 'success');
+        this._copyButton.classList.toggle('is-copy-error', state !== 'success');
+        this._copyButton.title = labels[state] || 'Копировать код';
+        this._copyButton.setAttribute('aria-label', labels[state] || 'Копировать код');
+        this._copyFeedbackTimer = setTimeout(() => {
+            if (!this._copyButton) return;
+            this._copyButton.innerHTML = TOOLBAR_ICONS.copy;
+            this._copyButton.classList.remove('is-copy-success', 'is-copy-error');
+            this._copyButton.title = 'Копировать код';
+            this._copyButton.setAttribute('aria-label', 'Копировать код');
+        }, 1500);
+    }
+
     openFind() {
         if (!this.searchPanel) return;
         if (this.multiCursor?.hasCursors) this.multiCursor.clear();
@@ -1185,6 +1267,9 @@ export class CodeEditor {
             this._abortController = null;
         }
         clearTimeout(this._lineSyncTimer);
+        clearTimeout(this._copyFeedbackTimer);
+        this._copyButton = null;
+        this._copyFeedbackTimer = null;
         this.searchPanel?.destroy();
         this.multiCursor?.destroy();
         this.searchPanel = null;
