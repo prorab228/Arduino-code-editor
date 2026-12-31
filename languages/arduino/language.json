@@ -1,0 +1,14 @@
+{
+  "id": "arduino",
+  "displayName": "Arduino",
+  "highlightLanguage": "arduino",
+  "highlightScripts": ["../../vendor/highlight/arduino.min.js"],
+  "indent": { "size": 2 },
+  "completion": {
+    "engine": "arduino",
+    "snippets": "./snippets.json"
+  },
+  "diagnostics": "arduino",
+  "formatter": "arduinoCpp",
+  "editing": "brace"
+}

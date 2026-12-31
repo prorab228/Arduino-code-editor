@@ -1,0 +1,20 @@
+{
+  "keywords": [
+    { "name": "let", "insertText": "let ", "detail": "Объявление переменной" },
+    { "name": "func", "insertText": "func ", "detail": "Объявление функции" },
+    { "name": "if", "insertText": "if ", "detail": "Условие" }
+  ],
+  "builtins": [
+    { "name": "log", "kind": "function", "call": true, "signature": "log(value)", "detail": "Вывод значения" }
+  ],
+  "modules": {
+    "math": {
+      "detail": "Математика MiniLang",
+      "members": [
+        { "name": "sqrt", "kind": "function", "call": true, "signature": "sqrt(x)" },
+        { "name": "pi", "kind": "constant", "call": false }
+      ]
+    }
+  },
+  "classMembers": {}
+}

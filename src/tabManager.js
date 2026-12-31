@@ -76,6 +76,10 @@ export class TabManager {
         return true;
     }
 
+    getExtraIndent({ linePrefix = '' } = {}) {
+        return linePrefix.trimEnd().endsWith('{') ? this.indentString : '';
+    }
+
     // НОВЫЙ МЕТОД: Проверка, находимся ли мы внутри функции
     isInsideFunction(textBeforeCursor) {
         const lines = textBeforeCursor.split('\n');

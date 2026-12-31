@@ -12,14 +12,15 @@ export class SuggestionProvider {
         ).slice(0, 10);
     }
 
-    addSuggestion(matchText, displayText, insertText, type, typeLabel, cursorOffset = 0) {
+    addSuggestion(matchText, displayText, insertText, type, typeLabel, cursorOffset = 0, detail = '') {
         this.suggestions.push({
             matchText,
             displayText,
             insertText,
             type,
             typeLabel,
-            cursorOffset
+            cursorOffset,
+            detail
         });
     }
 }

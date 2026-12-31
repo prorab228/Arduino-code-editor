@@ -7,3 +7,14 @@ export { CodeFormatter, formatArduinoCode, mapOffsetThroughFormat } from './code
 export { CompletionProvider, expandSnippetBody } from './completionProvider.js';
 export { SearchReplacePanel } from './searchReplace.js';
 export { MultiCursorManager } from './multiCursor.js';
+export {
+    DEFAULT_LANGUAGE,
+    getLanguageProfile,
+    hasLanguageProfile,
+    registerLanguageProfile,
+    listLanguageProfiles,
+    defineLanguage,
+    loadLanguage,
+    loadLanguages,
+    ENGINES
+} from './languages/index.js';

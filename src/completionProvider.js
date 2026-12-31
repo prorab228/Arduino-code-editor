@@ -2,9 +2,9 @@
 import { SuggestionProvider } from './suggestionProviders.js';
 
 // JSON-файлы сниппетов и пользовательских подсказок. Путь по умолчанию
-// считается от самой библиотеки, поэтому копии в kontrLibs/ и vendor/
-// находят свой snippets.json без настройки хоста.
-export const DEFAULT_SNIPPETS_URL = new URL('../snippets.json', import.meta.url).href;
+// считается от самой библиотеки, а языковые манифесты передают свой URL
+// явно, поэтому копии в kontrLibs/ и vendor/ находят свои данные.
+export const DEFAULT_SNIPPETS_URL = new URL('../languages/arduino/snippets.json', import.meta.url).href;
 
 const documentCache = new Map();
 
@@ -105,6 +105,11 @@ export class CompletionProvider extends SuggestionProvider {
         super();
 
         this.useDefaultSnippets = options.includeDefaultSnippets !== false;
+        this.defaultSnippetFiles = options.defaultSnippetFiles === undefined
+            ? [DEFAULT_SNIPPETS_URL]
+            : (Array.isArray(options.defaultSnippetFiles)
+                ? options.defaultSnippetFiles
+                : (options.defaultSnippetFiles ? [options.defaultSnippetFiles] : []));
         this.completionFiles = Array.isArray(options.completionFiles)
             ? options.completionFiles
             : (options.completionFiles ? [options.completionFiles] : []);
@@ -125,7 +130,7 @@ export class CompletionProvider extends SuggestionProvider {
 
     async load() {
         const files = [];
-        if (this.useDefaultSnippets) files.push(DEFAULT_SNIPPETS_URL);
+        if (this.useDefaultSnippets) files.push(...this.defaultSnippetFiles);
         for (const file of this.completionFiles) {
             const url = resolveFileUrl(file);
             if (url) files.push(url);

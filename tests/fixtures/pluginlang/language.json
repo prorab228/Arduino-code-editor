@@ -1,0 +1,9 @@
+{
+  "id": "pluginlang",
+  "displayName": "PluginLang",
+  "highlightLanguage": "javascript",
+  "indent": { "size": 2 },
+  "diagnostics": { "module": "./diagnostics.js", "export": "createDiagnostics" },
+  "formatter": { "module": "./formatter.js", "export": "createFormatter" },
+  "editing": { "module": "./editing.js", "export": "createEditing" }
+}

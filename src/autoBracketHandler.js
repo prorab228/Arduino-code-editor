@@ -1,8 +1,31 @@
 // Автозакрытие скобок и кавычек. Не зависит от приложения: после изменения
 // текста вызывается переданный refresh, чтобы редактор обновил подсветку.
+const DEFAULT_PAIRS = {
+    '(': ')',
+    '[': ']',
+    '{': '}',
+    '"': '"',
+    "'": "'",
+    '`': '`'
+};
+
+const DEFAULT_BACKSPACE_PAIRS = {
+    '(': ')',
+    '[': ']',
+    '{': '}',
+    '"': '"',
+    "'": "'"
+};
+
 export class AutoBracketHandler {
     constructor(options = {}) {
         this.refresh = typeof options.refresh === 'function' ? options.refresh : null;
+        // Профиль может исключить, например, обратные кавычки, которых нет
+        // в Python. Без настроек сохраняется прежний набор Arduino.
+        this.pairs = options.pairs ? { ...options.pairs } : { ...DEFAULT_PAIRS };
+        this.backspacePairs = options.backspacePairs
+            ? { ...options.backspacePairs }
+            : { ...DEFAULT_BACKSPACE_PAIRS };
     }
 
     autoCloseBrackets(e) {
@@ -10,19 +33,10 @@ export class AutoBracketHandler {
         const cursorPos = editor.selectionStart;
         const value = editor.value;
 
-        const pairs = {
-            '(': ')',
-            '[': ']',
-            '{': '}',
-            '"': '"',
-            "'": "'",
-            '`': '`'
-        };
-
         const insertedChar = e.data;
 
-        if (insertedChar && pairs[insertedChar]) {
-            const closingChar = pairs[insertedChar];
+        if (insertedChar && this.pairs[insertedChar]) {
+            const closingChar = this.pairs[insertedChar];
             const nextChar = value[cursorPos];
 
             // Проверяем, что следующий символ не такой же (чтобы не дублировать)
@@ -86,20 +100,12 @@ export class AutoBracketHandler {
         const cursorPos = editor.selectionStart;
         const value = editor.value;
 
-        const pairs = {
-            '(': ')',
-            '[': ']',
-            '{': '}',
-            '"': '"',
-            "'": "'"
-        };
-
         // Проверяем, удаляем ли мы парную скобку
         if (cursorPos > 0 && cursorPos < value.length) {
             const prevChar = value[cursorPos - 1];
             const nextChar = value[cursorPos];
 
-            if (pairs[prevChar] === nextChar) {
+            if (this.backspacePairs[prevChar] === nextChar) {
                 // Удаляем обе скобки
                 editor.value = value.substring(0, cursorPos - 1) +
                               value.substring(cursorPos + 1);
@@ -112,4 +118,3 @@ export class AutoBracketHandler {
         }
     }
 }
-

@@ -1,0 +1,58 @@
+{
+  "snippets": [
+    {
+      "prefix": "def",
+      "label": "def",
+      "detail": "Объявление функции MicroPython",
+      "body": "def ${1:function_name}(${2:arguments}):\n    $0"
+    },
+    {
+      "prefix": "class",
+      "label": "class",
+      "detail": "Класс с конструктором",
+      "body": "class ${1:ClassName}:\n    def __init__(self):\n        $0"
+    },
+    {
+      "prefix": "if",
+      "label": "if",
+      "detail": "Условие if",
+      "body": "if ${1:condition}:\n    $0"
+    },
+    {
+      "prefix": "for",
+      "label": "for",
+      "detail": "Цикл for по iterable",
+      "body": "for ${1:item} in ${2:iterable}:\n    $0"
+    },
+    {
+      "prefix": "while",
+      "label": "while",
+      "detail": "Цикл while",
+      "body": "while ${1:condition}:\n    $0"
+    },
+    {
+      "prefix": "try",
+      "label": "try / except",
+      "detail": "Обработка исключения",
+      "body": "try:\n    $0\nexcept Exception as exc:\n    print(exc)"
+    },
+    {
+      "prefix": "with",
+      "label": "with",
+      "detail": "Контекстный менеджер",
+      "body": "with ${1:context} as ${2:value}:\n    $0"
+    },
+    {
+      "prefix": "pin",
+      "label": "Pin",
+      "detail": "Импорт Pin и создание вывода",
+      "body": "from machine import Pin\n\nled = Pin(${1:2}, Pin.OUT)\n$0"
+    },
+    {
+      "prefix": "import",
+      "label": "import",
+      "detail": "Импорт модуля",
+      "body": "import ${1:module}\n$0"
+    }
+  ]
+}

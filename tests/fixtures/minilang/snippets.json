@@ -1,0 +1,10 @@
+{
+  "snippets": [
+    {
+      "prefix": "fn",
+      "label": "fn",
+      "detail": "Функция MiniLang",
+      "body": "func ${1:name}(${2:args}) {\n  $0\n}"
+    }
+  ]
+}

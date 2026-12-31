@@ -1,0 +1,1751 @@
+{
+  "keywords": [
+    {
+      "name": "False",
+      "insertText": "False",
+      "kind": "keyword",
+      "detail": "Логическая ложь"
+    },
+    {
+      "name": "None",
+      "insertText": "None",
+      "kind": "keyword",
+      "detail": "Отсутствие значения"
+    },
+    {
+      "name": "True",
+      "insertText": "True",
+      "kind": "keyword",
+      "detail": "Логическая истина"
+    },
+    {
+      "name": "and",
+      "insertText": "and ",
+      "kind": "keyword",
+      "detail": "Логическое И"
+    },
+    {
+      "name": "as",
+      "insertText": "as ",
+      "kind": "keyword",
+      "detail": "Псевдоним импорта или контекста"
+    },
+    {
+      "name": "assert",
+      "insertText": "assert ",
+      "kind": "keyword",
+      "detail": "Проверка условия"
+    },
+    {
+      "name": "async",
+      "insertText": "async ",
+      "kind": "keyword",
+      "detail": "Асинхронная функция или контекст"
+    },
+    {
+      "name": "await",
+      "insertText": "await ",
+      "kind": "keyword",
+      "detail": "Ожидание асинхронного результата"
+    },
+    {
+      "name": "break",
+      "insertText": "break ",
+      "kind": "keyword",
+      "detail": "Выход из цикла"
+    },
+    {
+      "name": "class",
+      "insertText": "class ",
+      "kind": "keyword",
+      "detail": "Объявление класса"
+    },
+    {
+      "name": "continue",
+      "insertText": "continue ",
+      "kind": "keyword",
+      "detail": "Следующая итерация цикла"
+    },
+    {
+      "name": "def",
+      "insertText": "def ",
+      "kind": "keyword",
+      "detail": "Объявление функции"
+    },
+    {
+      "name": "del",
+      "insertText": "del ",
+      "kind": "keyword",
+      "detail": "Удаление имени или элемента"
+    },
+    {
+      "name": "elif",
+      "insertText": "elif ",
+      "kind": "keyword",
+      "detail": "Дополнительная ветка условия"
+    },
+    {
+      "name": "else",
+      "insertText": "else ",
+      "kind": "keyword",
+      "detail": "Ветка иначе"
+    },
+    {
+      "name": "except",
+      "insertText": "except ",
+      "kind": "keyword",
+      "detail": "Обработка исключения"
+    },
+    {
+      "name": "finally",
+      "insertText": "finally ",
+      "kind": "keyword",
+      "detail": "Блок после try/except"
+    },
+    {
+      "name": "for",
+      "insertText": "for ",
+      "kind": "keyword",
+      "detail": "Цикл for"
+    },
+    {
+      "name": "from",
+      "insertText": "from ",
+      "kind": "keyword",
+      "detail": "Импорт имён из модуля"
+    },
+    {
+      "name": "global",
+      "insertText": "global ",
+      "kind": "keyword",
+      "detail": "Глобальная переменная"
+    },
+    {
+      "name": "if",
+      "insertText": "if ",
+      "kind": "keyword",
+      "detail": "Условие"
+    },
+    {
+      "name": "import",
+      "insertText": "import ",
+      "kind": "keyword",
+      "detail": "Импорт модуля"
+    },
+    {
+      "name": "in",
+      "insertText": "in ",
+      "kind": "keyword",
+      "detail": "Проверка вхождения"
+    },
+    {
+      "name": "is",
+      "insertText": "is ",
+      "kind": "keyword",
+      "detail": "Сравнение идентичности"
+    },
+    {
+      "name": "lambda",
+      "insertText": "lambda ",
+      "kind": "keyword",
+      "detail": "Анонимная функция"
+    },
+    {
+      "name": "nonlocal",
+      "insertText": "nonlocal ",
+      "kind": "keyword",
+      "detail": "Переменная внешней функции"
+    },
+    {
+      "name": "not",
+      "insertText": "not ",
+      "kind": "keyword",
+      "detail": "Логическое НЕ"
+    },
+    {
+      "name": "or",
+      "insertText": "or ",
+      "kind": "keyword",
+      "detail": "Логическое ИЛИ"
+    },
+    {
+      "name": "pass",
+      "insertText": "pass ",
+      "kind": "keyword",
+      "detail": "Пустой оператор"
+    },
+    {
+      "name": "raise",
+      "insertText": "raise ",
+      "kind": "keyword",
+      "detail": "Выброс исключения"
+    },
+    {
+      "name": "return",
+      "insertText": "return ",
+      "kind": "keyword",
+      "detail": "Возврат из функции"
+    },
+    {
+      "name": "try",
+      "insertText": "try ",
+      "kind": "keyword",
+      "detail": "Блок обработки исключений"
+    },
+    {
+      "name": "while",
+      "insertText": "while ",
+      "kind": "keyword",
+      "detail": "Цикл while"
+    },
+    {
+      "name": "with",
+      "insertText": "with ",
+      "kind": "keyword",
+      "detail": "Контекстный менеджер"
+    },
+    {
+      "name": "yield",
+      "insertText": "yield ",
+      "kind": "keyword",
+      "detail": "Значение генератора"
+    }
+  ],
+  "builtins": [
+    {
+      "name": "abs",
+      "kind": "function",
+      "call": true,
+      "signature": "abs(x)",
+      "detail": ""
+    },
+    {
+      "name": "all",
+      "kind": "function",
+      "call": true,
+      "signature": "all(iterable)",
+      "detail": ""
+    },
+    {
+      "name": "any",
+      "kind": "function",
+      "call": true,
+      "signature": "any(iterable)",
+      "detail": ""
+    },
+    {
+      "name": "bin",
+      "kind": "function",
+      "call": true,
+      "signature": "bin(x)",
+      "detail": ""
+    },
+    {
+      "name": "bool",
+      "kind": "class",
+      "call": true,
+      "signature": "bool(x)",
+      "detail": ""
+    },
+    {
+      "name": "bytearray",
+      "kind": "class",
+      "call": true,
+      "signature": "bytearray(source)",
+      "detail": ""
+    },
+    {
+      "name": "bytes",
+      "kind": "class",
+      "call": true,
+      "signature": "bytes(source)",
+      "detail": ""
+    },
+    {
+      "name": "chr",
+      "kind": "function",
+      "call": true,
+      "signature": "chr(code)",
+      "detail": ""
+    },
+    {
+      "name": "classmethod",
+      "kind": "class",
+      "call": true,
+      "signature": "classmethod(function)",
+      "detail": ""
+    },
+    {
+      "name": "dict",
+      "kind": "class",
+      "call": true,
+      "signature": "dict(...)",
+      "detail": ""
+    },
+    {
+      "name": "dir",
+      "kind": "function",
+      "call": true,
+      "signature": "dir([object])",
+      "detail": ""
+    },
+    {
+      "name": "divmod",
+      "kind": "function",
+      "call": true,
+      "signature": "divmod(a, b)",
+      "detail": ""
+    },
+    {
+      "name": "enumerate",
+      "kind": "function",
+      "call": true,
+      "signature": "enumerate(iterable, start=0)",
+      "detail": ""
+    },
+    {
+      "name": "filter",
+      "kind": "function",
+      "call": true,
+      "signature": "filter(function, iterable)",
+      "detail": ""
+    },
+    {
+      "name": "float",
+      "kind": "class",
+      "call": true,
+      "signature": "float(x)",
+      "detail": ""
+    },
+    {
+      "name": "getattr",
+      "kind": "function",
+      "call": true,
+      "signature": "getattr(object, name[, default])",
+      "detail": ""
+    },
+    {
+      "name": "hasattr",
+      "kind": "function",
+      "call": true,
+      "signature": "hasattr(object, name)",
+      "detail": ""
+    },
+    {
+      "name": "hash",
+      "kind": "function",
+      "call": true,
+      "signature": "hash(object)",
+      "detail": ""
+    },
+    {
+      "name": "hex",
+      "kind": "function",
+      "call": true,
+      "signature": "hex(x)",
+      "detail": ""
+    },
+    {
+      "name": "id",
+      "kind": "function",
+      "call": true,
+      "signature": "id(object)",
+      "detail": ""
+    },
+    {
+      "name": "int",
+      "kind": "class",
+      "call": true,
+      "signature": "int(x, base=10)",
+      "detail": ""
+    },
+    {
+      "name": "isinstance",
+      "kind": "function",
+      "call": true,
+      "signature": "isinstance(object, classinfo)",
+      "detail": ""
+    },
+    {
+      "name": "issubclass",
+      "kind": "function",
+      "call": true,
+      "signature": "issubclass(class, classinfo)",
+      "detail": ""
+    },
+    {
+      "name": "iter",
+      "kind": "function",
+      "call": true,
+      "signature": "iter(object)",
+      "detail": ""
+    },
+    {
+      "name": "len",
+      "kind": "function",
+      "call": true,
+      "signature": "len(object)",
+      "detail": ""
+    },
+    {
+      "name": "list",
+      "kind": "class",
+      "call": true,
+      "signature": "list(iterable)",
+      "detail": ""
+    },
+    {
+      "name": "map",
+      "kind": "function",
+      "call": true,
+      "signature": "map(function, iterable)",
+      "detail": ""
+    },
+    {
+      "name": "max",
+      "kind": "function",
+      "call": true,
+      "signature": "max(...)",
+      "detail": ""
+    },
+    {
+      "name": "min",
+      "kind": "function",
+      "call": true,
+      "signature": "min(...)",
+      "detail": ""
+    },
+    {
+      "name": "next",
+      "kind": "function",
+      "call": true,
+      "signature": "next(iterator[, default])",
+      "detail": ""
+    },
+    {
+      "name": "object",
+      "kind": "class",
+      "call": true,
+      "signature": "object()",
+      "detail": ""
+    },
+    {
+      "name": "oct",
+      "kind": "function",
+      "call": true,
+      "signature": "oct(x)",
+      "detail": ""
+    },
+    {
+      "name": "open",
+      "kind": "function",
+      "call": true,
+      "signature": "open(filename, mode=\"r\")",
+      "detail": ""
+    },
+    {
+      "name": "ord",
+      "kind": "function",
+      "call": true,
+      "signature": "ord(char)",
+      "detail": ""
+    },
+    {
+      "name": "pow",
+      "kind": "function",
+      "call": true,
+      "signature": "pow(x, y[, mod])",
+      "detail": ""
+    },
+    {
+      "name": "print",
+      "kind": "function",
+      "call": true,
+      "signature": "print(*objects, sep=\" \", end=\"\\n\")",
+      "detail": ""
+    },
+    {
+      "name": "property",
+      "kind": "class",
+      "call": true,
+      "signature": "property(getter)",
+      "detail": ""
+    },
+    {
+      "name": "range",
+      "kind": "class",
+      "call": true,
+      "signature": "range(stop) / range(start, stop[, step])",
+      "detail": ""
+    },
+    {
+      "name": "repr",
+      "kind": "function",
+      "call": true,
+      "signature": "repr(object)",
+      "detail": ""
+    },
+    {
+      "name": "reversed",
+      "kind": "function",
+      "call": true,
+      "signature": "reversed(iterable)",
+      "detail": ""
+    },
+    {
+      "name": "round",
+      "kind": "function",
+      "call": true,
+      "signature": "round(x[, ndigits])",
+      "detail": ""
+    },
+    {
+      "name": "set",
+      "kind": "class",
+      "call": true,
+      "signature": "set(iterable)",
+      "detail": ""
+    },
+    {
+      "name": "setattr",
+      "kind": "function",
+      "call": true,
+      "signature": "setattr(object, name, value)",
+      "detail": ""
+    },
+    {
+      "name": "slice",
+      "kind": "class",
+      "call": true,
+      "signature": "slice(stop)",
+      "detail": ""
+    },
+    {
+      "name": "sorted",
+      "kind": "function",
+      "call": true,
+      "signature": "sorted(iterable)",
+      "detail": ""
+    },
+    {
+      "name": "staticmethod",
+      "kind": "function",
+      "call": true,
+      "signature": "staticmethod(function)",
+      "detail": ""
+    },
+    {
+      "name": "str",
+      "kind": "class",
+      "call": true,
+      "signature": "str(object)",
+      "detail": ""
+    },
+    {
+      "name": "sum",
+      "kind": "function",
+      "call": true,
+      "signature": "sum(iterable)",
+      "detail": ""
+    },
+    {
+      "name": "super",
+      "kind": "class",
+      "call": true,
+      "signature": "super()",
+      "detail": ""
+    },
+    {
+      "name": "tuple",
+      "kind": "class",
+      "call": true,
+      "signature": "tuple(iterable)",
+      "detail": ""
+    },
+    {
+      "name": "type",
+      "kind": "function",
+      "call": true,
+      "signature": "type(object)",
+      "detail": ""
+    },
+    {
+      "name": "zip",
+      "kind": "function",
+      "call": true,
+      "signature": "zip(...)",
+      "detail": ""
+    }
+  ],
+  "modules": {
+    "machine": {
+      "detail": "Аппаратные интерфейсы",
+      "members": [
+        {
+          "name": "Pin",
+          "kind": "class",
+          "call": true,
+          "signature": "Pin(pin, mode=..., pull=...)",
+          "detail": "Вывод/вход микроконтроллера"
+        },
+        {
+          "name": "ADC",
+          "kind": "class",
+          "call": true,
+          "signature": "ADC(pin)",
+          "detail": "Аналого-цифровой преобразователь"
+        },
+        {
+          "name": "PWM",
+          "kind": "class",
+          "call": true,
+          "signature": "PWM(pin, freq=...)",
+          "detail": "Широтно-импульсная модуляция"
+        },
+        {
+          "name": "I2C",
+          "kind": "class",
+          "call": true,
+          "signature": "I2C(id, ...)",
+          "detail": "Шина I²C"
+        },
+        {
+          "name": "SPI",
+          "kind": "class",
+          "call": true,
+          "signature": "SPI(id, ...)",
+          "detail": "Шина SPI"
+        },
+        {
+          "name": "UART",
+          "kind": "class",
+          "call": true,
+          "signature": "UART(id, baudrate=...)",
+          "detail": "Последовательный порт"
+        },
+        {
+          "name": "Timer",
+          "kind": "class",
+          "call": true,
+          "signature": "Timer(id)",
+          "detail": "Таймер"
+        },
+        {
+          "name": "WDT",
+          "kind": "class",
+          "call": true,
+          "signature": "WDT(id=0)",
+          "detail": "Сторожевой таймер"
+        },
+        {
+          "name": "Signal",
+          "kind": "class",
+          "call": true,
+          "signature": "Signal(pin, invert=False)",
+          "detail": "Сигнал с логическими on/off"
+        },
+        {
+          "name": "reset",
+          "kind": "function",
+          "call": true,
+          "signature": "reset()",
+          "detail": "Перезагрузка устройства"
+        },
+        {
+          "name": "soft_reset",
+          "kind": "function",
+          "call": true,
+          "signature": "soft_reset()",
+          "detail": "Перезагрузка с загрузкой"
+        },
+        {
+          "name": "freq",
+          "kind": "function",
+          "call": true,
+          "signature": "freq([hz])",
+          "detail": "Частота процессора"
+        },
+        {
+          "name": "idle",
+          "kind": "function",
+          "call": true,
+          "signature": "idle()",
+          "detail": ""
+        },
+        {
+          "name": "sleep",
+          "kind": "function",
+          "call": true,
+          "signature": "sleep(ms)",
+          "detail": ""
+        },
+        {
+          "name": "lightsleep",
+          "kind": "function",
+          "call": true,
+          "signature": "lightsleep([ms])",
+          "detail": ""
+        },
+        {
+          "name": "deepsleep",
+          "kind": "function",
+          "call": true,
+          "signature": "deepsleep([ms])",
+          "detail": ""
+        },
+        {
+          "name": "disable_irq",
+          "kind": "function",
+          "call": true,
+          "signature": "disable_irq()",
+          "detail": ""
+        },
+        {
+          "name": "enable_irq",
+          "kind": "function",
+          "call": true,
+          "signature": "enable_irq([state])",
+          "detail": ""
+        },
+        {
+          "name": "time_pulse_us",
+          "kind": "function",
+          "call": true,
+          "signature": "time_pulse_us(pin, pulse_level[, timeout_us])",
+          "detail": ""
+        }
+      ]
+    },
+    "time": {
+      "detail": "Время и задержки",
+      "members": [
+        {
+          "name": "sleep",
+          "kind": "function",
+          "call": true,
+          "signature": "sleep(seconds)",
+          "detail": ""
+        },
+        {
+          "name": "sleep_ms",
+          "kind": "function",
+          "call": true,
+          "signature": "sleep_ms(ms)",
+          "detail": ""
+        },
+        {
+          "name": "sleep_us",
+          "kind": "function",
+          "call": true,
+          "signature": "sleep_us(us)",
+          "detail": ""
+        },
+        {
+          "name": "ticks_ms",
+          "kind": "function",
+          "call": true,
+          "signature": "ticks_ms()",
+          "detail": ""
+        },
+        {
+          "name": "ticks_us",
+          "kind": "function",
+          "call": true,
+          "signature": "ticks_us()",
+          "detail": ""
+        },
+        {
+          "name": "ticks_cpu",
+          "kind": "function",
+          "call": true,
+          "signature": "ticks_cpu()",
+          "detail": ""
+        },
+        {
+          "name": "ticks_add",
+          "kind": "function",
+          "call": true,
+          "signature": "ticks_add(ticks, delta)",
+          "detail": ""
+        },
+        {
+          "name": "ticks_diff",
+          "kind": "function",
+          "call": true,
+          "signature": "ticks_diff(ticks1, ticks2)",
+          "detail": ""
+        },
+        {
+          "name": "time",
+          "kind": "function",
+          "call": true,
+          "signature": "time()",
+          "detail": ""
+        },
+        {
+          "name": "time_ns",
+          "kind": "function",
+          "call": true,
+          "signature": "time_ns()",
+          "detail": ""
+        }
+      ]
+    },
+    "os": {
+      "detail": "Файловая система",
+      "members": [
+        {
+          "name": "listdir",
+          "kind": "function",
+          "call": true,
+          "signature": "listdir([path])",
+          "detail": ""
+        },
+        {
+          "name": "ilistdir",
+          "kind": "function",
+          "call": true,
+          "signature": "ilistdir([path])",
+          "detail": ""
+        },
+        {
+          "name": "mkdir",
+          "kind": "function",
+          "call": true,
+          "signature": "mkdir(path)",
+          "detail": ""
+        },
+        {
+          "name": "rmdir",
+          "kind": "function",
+          "call": true,
+          "signature": "rmdir(path)",
+          "detail": ""
+        },
+        {
+          "name": "remove",
+          "kind": "function",
+          "call": true,
+          "signature": "remove(path)",
+          "detail": ""
+        },
+        {
+          "name": "rename",
+          "kind": "function",
+          "call": true,
+          "signature": "rename(old, new)",
+          "detail": ""
+        },
+        {
+          "name": "stat",
+          "kind": "function",
+          "call": true,
+          "signature": "stat(path)",
+          "detail": ""
+        },
+        {
+          "name": "statvfs",
+          "kind": "function",
+          "call": true,
+          "signature": "statvfs(path)",
+          "detail": ""
+        },
+        {
+          "name": "chdir",
+          "kind": "function",
+          "call": true,
+          "signature": "chdir(path)",
+          "detail": ""
+        },
+        {
+          "name": "getcwd",
+          "kind": "function",
+          "call": true,
+          "signature": "getcwd()",
+          "detail": ""
+        },
+        {
+          "name": "uname",
+          "kind": "function",
+          "call": true,
+          "signature": "uname()",
+          "detail": ""
+        },
+        {
+          "name": "urandom",
+          "kind": "function",
+          "call": true,
+          "signature": "urandom(size)",
+          "detail": ""
+        }
+      ]
+    },
+    "sys": {
+      "detail": "Параметры интерпретатора",
+      "members": [
+        {
+          "name": "print_exception",
+          "kind": "function",
+          "call": true,
+          "signature": "print_exception(exc[, file])",
+          "detail": ""
+        },
+        {
+          "name": "exit",
+          "kind": "function",
+          "call": true,
+          "signature": "exit([retval])",
+          "detail": ""
+        },
+        {
+          "name": "platform",
+          "kind": "constant",
+          "call": false,
+          "signature": "",
+          "detail": "Платформа исполнения"
+        },
+        {
+          "name": "version",
+          "kind": "constant",
+          "call": false,
+          "signature": "",
+          "detail": "Версия MicroPython"
+        },
+        {
+          "name": "implementation",
+          "kind": "constant",
+          "call": false,
+          "signature": "",
+          "detail": "Реализация"
+        },
+        {
+          "name": "byteorder",
+          "kind": "constant",
+          "call": false,
+          "signature": "",
+          "detail": "Порядок байтов"
+        },
+        {
+          "name": "maxsize",
+          "kind": "constant",
+          "call": false,
+          "signature": "",
+          "detail": "Максимальное целое"
+        },
+        {
+          "name": "path",
+          "kind": "constant",
+          "call": false,
+          "signature": "",
+          "detail": "Пути импорта"
+        },
+        {
+          "name": "argv",
+          "kind": "constant",
+          "call": false,
+          "signature": "",
+          "detail": "Аргументы"
+        }
+      ]
+    },
+    "gc": {
+      "detail": "Сборка мусора",
+      "members": [
+        {
+          "name": "collect",
+          "kind": "function",
+          "call": true,
+          "signature": "collect()",
+          "detail": ""
+        },
+        {
+          "name": "enable",
+          "kind": "function",
+          "call": true,
+          "signature": "enable()",
+          "detail": ""
+        },
+        {
+          "name": "disable",
+          "kind": "function",
+          "call": true,
+          "signature": "disable()",
+          "detail": ""
+        },
+        {
+          "name": "isenabled",
+          "kind": "function",
+          "call": true,
+          "signature": "isenabled()",
+          "detail": ""
+        },
+        {
+          "name": "mem_free",
+          "kind": "function",
+          "call": true,
+          "signature": "mem_free()",
+          "detail": ""
+        },
+        {
+          "name": "mem_alloc",
+          "kind": "function",
+          "call": true,
+          "signature": "mem_alloc()",
+          "detail": ""
+        },
+        {
+          "name": "threshold",
+          "kind": "function",
+          "call": true,
+          "signature": "threshold([amount])",
+          "detail": ""
+        }
+      ]
+    },
+    "micropython": {
+      "detail": "Служебные функции MicroPython",
+      "members": [
+        {
+          "name": "const",
+          "kind": "function",
+          "call": true,
+          "signature": "const(expr)",
+          "detail": "Константа времени компиляции"
+        },
+        {
+          "name": "opt_level",
+          "kind": "function",
+          "call": true,
+          "signature": "opt_level([level])",
+          "detail": ""
+        },
+        {
+          "name": "mem_info",
+          "kind": "function",
+          "call": true,
+          "signature": "mem_info([verbose])",
+          "detail": ""
+        },
+        {
+          "name": "qstr_info",
+          "kind": "function",
+          "call": true,
+          "signature": "qstr_info([verbose])",
+          "detail": ""
+        },
+        {
+          "name": "stack_use",
+          "kind": "function",
+          "call": true,
+          "signature": "stack_use()",
+          "detail": ""
+        },
+        {
+          "name": "heap_lock",
+          "kind": "function",
+          "call": true,
+          "signature": "heap_lock()",
+          "detail": ""
+        },
+        {
+          "name": "heap_unlock",
+          "kind": "function",
+          "call": true,
+          "signature": "heap_unlock()",
+          "detail": ""
+        },
+        {
+          "name": "kbd_intr",
+          "kind": "function",
+          "call": true,
+          "signature": "kbd_intr(chr)",
+          "detail": ""
+        },
+        {
+          "name": "schedule",
+          "kind": "function",
+          "call": true,
+          "signature": "schedule(function, arg)",
+          "detail": ""
+        }
+      ]
+    },
+    "math": {
+      "detail": "Математические функции",
+      "members": [
+        {
+          "name": "sqrt",
+          "kind": "function",
+          "call": true,
+          "signature": "sqrt(x)",
+          "detail": ""
+        },
+        {
+          "name": "pow",
+          "kind": "function",
+          "call": true,
+          "signature": "pow(x, y)",
+          "detail": ""
+        },
+        {
+          "name": "sin",
+          "kind": "function",
+          "call": true,
+          "signature": "sin(x)",
+          "detail": ""
+        },
+        {
+          "name": "cos",
+          "kind": "function",
+          "call": true,
+          "signature": "cos(x)",
+          "detail": ""
+        },
+        {
+          "name": "tan",
+          "kind": "function",
+          "call": true,
+          "signature": "tan(x)",
+          "detail": ""
+        },
+        {
+          "name": "asin",
+          "kind": "function",
+          "call": true,
+          "signature": "asin(x)",
+          "detail": ""
+        },
+        {
+          "name": "acos",
+          "kind": "function",
+          "call": true,
+          "signature": "acos(x)",
+          "detail": ""
+        },
+        {
+          "name": "atan",
+          "kind": "function",
+          "call": true,
+          "signature": "atan(x)",
+          "detail": ""
+        },
+        {
+          "name": "atan2",
+          "kind": "function",
+          "call": true,
+          "signature": "atan2(y, x)",
+          "detail": ""
+        },
+        {
+          "name": "exp",
+          "kind": "function",
+          "call": true,
+          "signature": "exp(x)",
+          "detail": ""
+        },
+        {
+          "name": "log",
+          "kind": "function",
+          "call": true,
+          "signature": "log(x[, base])",
+          "detail": ""
+        },
+        {
+          "name": "log10",
+          "kind": "function",
+          "call": true,
+          "signature": "log10(x)",
+          "detail": ""
+        },
+        {
+          "name": "ceil",
+          "kind": "function",
+          "call": true,
+          "signature": "ceil(x)",
+          "detail": ""
+        },
+        {
+          "name": "floor",
+          "kind": "function",
+          "call": true,
+          "signature": "floor(x)",
+          "detail": ""
+        },
+        {
+          "name": "trunc",
+          "kind": "function",
+          "call": true,
+          "signature": "trunc(x)",
+          "detail": ""
+        },
+        {
+          "name": "fabs",
+          "kind": "function",
+          "call": true,
+          "signature": "fabs(x)",
+          "detail": ""
+        },
+        {
+          "name": "isfinite",
+          "kind": "function",
+          "call": true,
+          "signature": "isfinite(x)",
+          "detail": ""
+        },
+        {
+          "name": "isinf",
+          "kind": "function",
+          "call": true,
+          "signature": "isinf(x)",
+          "detail": ""
+        },
+        {
+          "name": "isnan",
+          "kind": "function",
+          "call": true,
+          "signature": "isnan(x)",
+          "detail": ""
+        },
+        {
+          "name": "radians",
+          "kind": "function",
+          "call": true,
+          "signature": "radians(degrees)",
+          "detail": ""
+        },
+        {
+          "name": "degrees",
+          "kind": "function",
+          "call": true,
+          "signature": "degrees(radians)",
+          "detail": ""
+        },
+        {
+          "name": "pi",
+          "kind": "constant",
+          "call": false,
+          "signature": "",
+          "detail": ""
+        },
+        {
+          "name": "e",
+          "kind": "constant",
+          "call": false,
+          "signature": "",
+          "detail": ""
+        }
+      ]
+    },
+    "array": {
+      "detail": "Компактные массивы",
+      "members": [
+        {
+          "name": "array",
+          "kind": "class",
+          "call": true,
+          "signature": "array(typecode, iterable)",
+          "detail": ""
+        }
+      ]
+    },
+    "struct": {
+      "detail": "Упаковка двоичных данных",
+      "members": [
+        {
+          "name": "calcsize",
+          "kind": "function",
+          "call": true,
+          "signature": "calcsize(format)",
+          "detail": ""
+        },
+        {
+          "name": "pack",
+          "kind": "function",
+          "call": true,
+          "signature": "pack(format, ...)",
+          "detail": ""
+        },
+        {
+          "name": "pack_into",
+          "kind": "function",
+          "call": true,
+          "signature": "pack_into(format, buffer, offset, ...)",
+          "detail": ""
+        },
+        {
+          "name": "unpack",
+          "kind": "function",
+          "call": true,
+          "signature": "unpack(format, buffer)",
+          "detail": ""
+        },
+        {
+          "name": "unpack_from",
+          "kind": "function",
+          "call": true,
+          "signature": "unpack_from(format, buffer[, offset])",
+          "detail": ""
+        }
+      ]
+    },
+    "json": {
+      "detail": "JSON",
+      "members": [
+        {
+          "name": "dumps",
+          "kind": "function",
+          "call": true,
+          "signature": "dumps(object)",
+          "detail": ""
+        },
+        {
+          "name": "loads",
+          "kind": "function",
+          "call": true,
+          "signature": "loads(string)",
+          "detail": ""
+        }
+      ]
+    },
+    "random": {
+      "detail": "Случайные числа",
+      "members": [
+        {
+          "name": "getrandbits",
+          "kind": "function",
+          "call": true,
+          "signature": "getrandbits(n)",
+          "detail": ""
+        },
+        {
+          "name": "seed",
+          "kind": "function",
+          "call": true,
+          "signature": "seed([n])",
+          "detail": ""
+        },
+        {
+          "name": "random",
+          "kind": "function",
+          "call": true,
+          "signature": "random()",
+          "detail": ""
+        },
+        {
+          "name": "randint",
+          "kind": "function",
+          "call": true,
+          "signature": "randint(a, b)",
+          "detail": ""
+        },
+        {
+          "name": "randrange",
+          "kind": "function",
+          "call": true,
+          "signature": "randrange(start, stop[, step])",
+          "detail": ""
+        },
+        {
+          "name": "choice",
+          "kind": "function",
+          "call": true,
+          "signature": "choice(sequence)",
+          "detail": ""
+        },
+        {
+          "name": "uniform",
+          "kind": "function",
+          "call": true,
+          "signature": "uniform(a, b)",
+          "detail": ""
+        }
+      ]
+    }
+  },
+  "classMembers": {
+    "Pin": [
+      {
+        "name": "IN",
+        "kind": "constant",
+        "call": false,
+        "signature": "",
+        "detail": "Режим входа"
+      },
+      {
+        "name": "OUT",
+        "kind": "constant",
+        "call": false,
+        "signature": "",
+        "detail": "Режим выхода"
+      },
+      {
+        "name": "OPEN_DRAIN",
+        "kind": "constant",
+        "call": false,
+        "signature": "",
+        "detail": "Открытый сток"
+      },
+      {
+        "name": "PULL_UP",
+        "kind": "constant",
+        "call": false,
+        "signature": "",
+        "detail": "Подтяжка к питанию"
+      },
+      {
+        "name": "PULL_DOWN",
+        "kind": "constant",
+        "call": false,
+        "signature": "",
+        "detail": "Подтяжка к земле"
+      },
+      {
+        "name": "init",
+        "kind": "method",
+        "call": true,
+        "signature": "init(mode=..., pull=...)",
+        "detail": ""
+      },
+      {
+        "name": "value",
+        "kind": "method",
+        "call": true,
+        "signature": "value([x])",
+        "detail": ""
+      },
+      {
+        "name": "on",
+        "kind": "method",
+        "call": true,
+        "signature": "on()",
+        "detail": ""
+      },
+      {
+        "name": "off",
+        "kind": "method",
+        "call": true,
+        "signature": "off()",
+        "detail": ""
+      },
+      {
+        "name": "irq",
+        "kind": "method",
+        "call": true,
+        "signature": "irq(handler, trigger=...)",
+        "detail": ""
+      }
+    ],
+    "ADC": [
+      {
+        "name": "read_u16",
+        "kind": "method",
+        "call": true,
+        "signature": "read_u16()",
+        "detail": ""
+      }
+    ],
+    "PWM": [
+      {
+        "name": "init",
+        "kind": "method",
+        "call": true,
+        "signature": "init(freq=..., duty_u16=...)",
+        "detail": ""
+      },
+      {
+        "name": "deinit",
+        "kind": "method",
+        "call": true,
+        "signature": "deinit()",
+        "detail": ""
+      },
+      {
+        "name": "freq",
+        "kind": "method",
+        "call": true,
+        "signature": "freq([value])",
+        "detail": ""
+      },
+      {
+        "name": "duty_u16",
+        "kind": "method",
+        "call": true,
+        "signature": "duty_u16([value])",
+        "detail": ""
+      },
+      {
+        "name": "duty_ns",
+        "kind": "method",
+        "call": true,
+        "signature": "duty_ns([value])",
+        "detail": ""
+      }
+    ],
+    "I2C": [
+      {
+        "name": "init",
+        "kind": "method",
+        "call": true,
+        "signature": "init(...)",
+        "detail": ""
+      },
+      {
+        "name": "deinit",
+        "kind": "method",
+        "call": true,
+        "signature": "deinit()",
+        "detail": ""
+      },
+      {
+        "name": "scan",
+        "kind": "method",
+        "call": true,
+        "signature": "scan()",
+        "detail": ""
+      },
+      {
+        "name": "start",
+        "kind": "method",
+        "call": true,
+        "signature": "start()",
+        "detail": ""
+      },
+      {
+        "name": "stop",
+        "kind": "method",
+        "call": true,
+        "signature": "stop()",
+        "detail": ""
+      },
+      {
+        "name": "readinto",
+        "kind": "method",
+        "call": true,
+        "signature": "readinto(buf, nack=True)",
+        "detail": ""
+      },
+      {
+        "name": "write",
+        "kind": "method",
+        "call": true,
+        "signature": "write(buf)",
+        "detail": ""
+      },
+      {
+        "name": "readfrom_into",
+        "kind": "method",
+        "call": true,
+        "signature": "readfrom_into(addr, buf)",
+        "detail": ""
+      },
+      {
+        "name": "writeto",
+        "kind": "method",
+        "call": true,
+        "signature": "writeto(addr, buf)",
+        "detail": ""
+      },
+      {
+        "name": "readfrom_mem",
+        "kind": "method",
+        "call": true,
+        "signature": "readfrom_mem(addr, memaddr, nbytes)",
+        "detail": ""
+      },
+      {
+        "name": "writeto_mem",
+        "kind": "method",
+        "call": true,
+        "signature": "writeto_mem(addr, memaddr, buf)",
+        "detail": ""
+      },
+      {
+        "name": "readfrom_mem_into",
+        "kind": "method",
+        "call": true,
+        "signature": "readfrom_mem_into(addr, memaddr, buf)",
+        "detail": ""
+      }
+    ],
+    "SPI": [
+      {
+        "name": "init",
+        "kind": "method",
+        "call": true,
+        "signature": "init(...)",
+        "detail": ""
+      },
+      {
+        "name": "deinit",
+        "kind": "method",
+        "call": true,
+        "signature": "deinit()",
+        "detail": ""
+      },
+      {
+        "name": "read",
+        "kind": "method",
+        "call": true,
+        "signature": "read(nbytes, write=0x00)",
+        "detail": ""
+      },
+      {
+        "name": "readinto",
+        "kind": "method",
+        "call": true,
+        "signature": "readinto(buf, write=0x00)",
+        "detail": ""
+      },
+      {
+        "name": "write",
+        "kind": "method",
+        "call": true,
+        "signature": "write(buf)",
+        "detail": ""
+      },
+      {
+        "name": "write_readinto",
+        "kind": "method",
+        "call": true,
+        "signature": "write_readinto(write_buf, read_buf)",
+        "detail": ""
+      }
+    ],
+    "UART": [
+      {
+        "name": "init",
+        "kind": "method",
+        "call": true,
+        "signature": "init(...)",
+        "detail": ""
+      },
+      {
+        "name": "deinit",
+        "kind": "method",
+        "call": true,
+        "signature": "deinit()",
+        "detail": ""
+      },
+      {
+        "name": "any",
+        "kind": "method",
+        "call": true,
+        "signature": "any()",
+        "detail": ""
+      },
+      {
+        "name": "read",
+        "kind": "method",
+        "call": true,
+        "signature": "read([nbytes])",
+        "detail": ""
+      },
+      {
+        "name": "readline",
+        "kind": "method",
+        "call": true,
+        "signature": "readline()",
+        "detail": ""
+      },
+      {
+        "name": "readinto",
+        "kind": "method",
+        "call": true,
+        "signature": "readinto(buf)",
+        "detail": ""
+      },
+      {
+        "name": "write",
+        "kind": "method",
+        "call": true,
+        "signature": "write(buf)",
+        "detail": ""
+      },
+      {
+        "name": "sendbreak",
+        "kind": "method",
+        "call": true,
+        "signature": "sendbreak()",
+        "detail": ""
+      }
+    ],
+    "Timer": [
+      {
+        "name": "init",
+        "kind": "method",
+        "call": true,
+        "signature": "init(...)",
+        "detail": ""
+      },
+      {
+        "name": "deinit",
+        "kind": "method",
+        "call": true,
+        "signature": "deinit()",
+        "detail": ""
+      }
+    ],
+    "WDT": [
+      {
+        "name": "feed",
+        "kind": "method",
+        "call": true,
+        "signature": "feed()",
+        "detail": ""
+      }
+    ],
+    "Signal": [
+      {
+        "name": "value",
+        "kind": "method",
+        "call": true,
+        "signature": "value([x])",
+        "detail": ""
+      },
+      {
+        "name": "on",
+        "kind": "method",
+        "call": true,
+        "signature": "on()",
+        "detail": ""
+      },
+      {
+        "name": "off",
+        "kind": "method",
+        "call": true,
+        "signature": "off()",
+        "detail": ""
+      }
+    ],
+    "array": [
+      {
+        "name": "append",
+        "kind": "method",
+        "call": true,
+        "signature": "append(x)",
+        "detail": ""
+      },
+      {
+        "name": "extend",
+        "kind": "method",
+        "call": true,
+        "signature": "extend(iterable)",
+        "detail": ""
+      },
+      {
+        "name": "read",
+        "kind": "method",
+        "call": true,
+        "signature": "read(file[, nbytes])",
+        "detail": ""
+      },
+      {
+        "name": "write",
+        "kind": "method",
+        "call": true,
+        "signature": "write(file)",
+        "detail": ""
+      }
+    ]
+  }
+}

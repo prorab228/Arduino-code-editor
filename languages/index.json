@@ -1,0 +1,6 @@
+{
+  "languages": [
+    "./arduino/language.json",
+    "./micropython/language.json"
+  ]
+}

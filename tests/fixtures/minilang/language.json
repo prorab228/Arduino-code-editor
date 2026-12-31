@@ -1,0 +1,11 @@
+{
+  "id": "minilang",
+  "displayName": "MiniLang",
+  "highlightLanguage": "javascript",
+  "indent": { "size": 2 },
+  "completion": {
+    "engine": "catalog",
+    "catalog": "./api.json",
+    "snippets": "./snippets.json"
+  }
+}

@@ -283,6 +283,16 @@
     color: var(--primary-light, #4fc3f7);
 }
 
+.code-editor-wrapper .code-editor-action:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.code-editor-wrapper .code-editor-action:disabled:hover {
+    background: transparent;
+    color: var(--code-text, #d4d4d4);
+}
+
 .code-editor-wrapper .code-editor-action.is-copy-success {
     color: #66bb6a;
 }

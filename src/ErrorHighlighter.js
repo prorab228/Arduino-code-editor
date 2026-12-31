@@ -1,5 +1,5 @@
 // --- ES module imports
-import { ErrorChecker } from './ErrorChecker.js';
+import { getLanguageProfile } from './languages/index.js';
 
 function escapeHtml(value) {
     return String(value ?? '')
@@ -15,7 +15,11 @@ export class ErrorHighlighter {
         this.markers = [];
         this.inlineMarkers = [];
         this.tooltip = this.createTooltip();
-        this.errorChecker = new ErrorChecker();
+        // Проверка языка внедряется профилем. Значение по умолчанию сохраняет
+        // прежнее поведение при самостоятельном создании ErrorHighlighter.
+        this.errorChecker = options.diagnostics
+            || options.errorChecker
+            || getLanguageProfile('arduino').createDiagnostics();
         this.statusBar = options.statusBar || null;
         this.alert = typeof options.alert === 'function' ? options.alert : null;
         this.showErrors = options.showErrors !== false;

@@ -1,8 +1,7 @@
-// --- ES module imports
-import { CoreArduinoProvider } from './coreArduinoProvider.js';
-import { UserCodeProvider } from './userCodeProvider.js';
-import { EnhancedDynamicLibraryProvider } from './EnhancedDynamicLibraryProvider.js';
-import { CompletionProvider, expandSnippetBody } from './completionProvider.js';
+// Общий менеджер окна подсказок. Поиск подсказок и правила их применения
+// делегируются стратегии выбранного языкового профиля.
+import { expandSnippetBody } from './completionProvider.js';
+import { getLanguageProfile } from './languages/index.js';
 
 export class AutocompleteManager {
     constructor(options = {}) {
@@ -18,43 +17,16 @@ export class AutocompleteManager {
         this.isVisible = false;
         this.selectedIndex = 0;
         this.currentSuggestions = [];
-        this.libraryProviderInitialized = false;
-
-        this.completionProvider = new CompletionProvider({
-            includeDefaultSnippets: options.includeDefaultSnippets,
-            completionFiles: options.completionFiles,
-            customCompletions: options.customCompletions
+        this.profile = options.profile || getLanguageProfile(options.language || 'arduino');
+        this.completion = this.profile.createCompletion({
+            ...options,
+            profile: this.profile
         });
-
-        this.providers = [
-            new CoreArduinoProvider(),
-            new UserCodeProvider(),
-            this.completionProvider
-        ];
-
-        this.libraryProvider = null;
+        // Открыто для диагностики и обратной совместимости. Сам менеджер
+        // не зависит от конкретных классов провайдеров.
+        this.providers = this.completion.providers || [];
 
         document.body.appendChild(this.container);
-
-        this.initLibraryProvider();
-    }
-
-    async initLibraryProvider() {
-        try {
-            this.libraryProvider = new EnhancedDynamicLibraryProvider({
-                platform: this.platform,
-                capabilities: this.capabilities
-            });
-            this.providers.push(this.libraryProvider);
-
-            await this.libraryProvider.init(this.resolveProjectPath());
-
-            this.libraryProviderInitialized = true;
-            console.log('Library provider initialized successfully');
-        } catch (error) {
-            console.warn('Failed to initialize library provider:', error);
-            this.libraryProviderInitialized = true;
-        }
     }
 
    check(code, editor) {
@@ -62,112 +34,30 @@ export class AutocompleteManager {
         const textBeforeCursor = code.substring(0, cursorPos);
 
         this.updateFromCode(code);
-
-        // УЛУЧШЕННАЯ обработка для include
-        const includeMatch = textBeforeCursor.match(/#include\s*[<"]?([^<">]*)$/);
-        if (includeMatch) {
-            console.log('Include directive detected');
-            this.handleIncludeAutocomplete(textBeforeCursor, editor);
+        const result = this.completion.getSuggestionsAtCursor?.(textBeforeCursor, editor) || null;
+        const suggestions = Array.isArray(result?.suggestions) ? result.suggestions : [];
+        if (suggestions.length === 0) {
+            this.hide();
             return;
         }
 
-        // Обычная обработка для методов и переменных
-        const matches = textBeforeCursor.match(/([\w.]+\.\w*|\w+)$/);
-
-        if (matches) {
-            const currentWord = matches[0];
-            console.log(`Current word: "${currentWord}"`);
-
-            // ПОКАЗЫВАТЬ АВТОДОПОЛНЕНИЕ ВСЕГДА
-            if (currentWord.length > 0) {
-                this.show(currentWord, editor);
-            } else {
-                this.hide();
-            }
-        } else {
-            this.hide();
-        }
+        const query = String(result.query ?? '');
+        this.currentSuggestions = this.removeDuplicateSuggestions(suggestions.slice());
+        this.sortSuggestions(query);
+        this.renderSuggestions(query);
+        this.container.hidden = false;
+        this.isVisible = true;
+        this.positionContainer(editor);
     }
-
-handleIncludeAutocomplete(textBeforeCursor, editor) {
-    const includeMatch = textBeforeCursor.match(/#include\s*[<"]?([^<">]*)$/);
-    if (includeMatch) {
-        const currentInclude = includeMatch[1] || '';
-        console.log(`Include autocomplete for: "${currentInclude}"`);
-
-        this.currentSuggestions = [];
-
-        // Получаем подсказки от всех провайдеров
-        this.providers.forEach(provider => {
-            const suggestions = provider.getSuggestions(`#include ${currentInclude}`);
-            console.log(`Provider ${provider.constructor.name} returned ${suggestions.length} suggestions`);
-
-            // Фильтруем include подсказки
-            const includeSuggestions = suggestions.filter(s =>
-                s.type === 'include' &&
-                s.matchText.toLowerCase().includes(currentInclude.toLowerCase())
-            );
-
-            console.log(`Filtered include suggestions:`, includeSuggestions);
-            this.currentSuggestions.push(...includeSuggestions);
-        });
-
-        // Убираем дубликаты
-        this.currentSuggestions = this.removeDuplicateSuggestions(this.currentSuggestions);
-        console.log(`Final include suggestions: ${this.currentSuggestions.length}`);
-
-        if (this.currentSuggestions.length > 0) {
-            this.renderSuggestions(currentInclude);
-            this.container.hidden = false;
-            this.isVisible = true;
-            this.positionContainer(editor);
-        } else {
-            console.log('No include suggestions found');
-            this.hide();
-        }
-    } else {
-        console.log('No include match found');
-        this.hide();
-    }
-}
 
     updateFromCode(code) {
-        this.providers.forEach(provider => {
-            if (provider.updateFromCode) {
-                provider.updateFromCode(code);
-            }
-        });
+        this.completion.updateFromCode?.(code);
     }
 
     show(currentWord, editor) {
-        this.currentSuggestions = [];
-        console.log(`Showing suggestions for: "${currentWord}"`);
-
-        if (currentWord.includes('.')) {
-            const parts = currentWord.split('.');
-            if (parts.length === 2) {
-                const [objectName, methodPart] = parts;
-                console.log(`Object: "${objectName}", Method part: "${methodPart}"`);
-                this.currentSuggestions = this.getMethodSuggestions(objectName, methodPart);
-            }
-        } else {
-            // Подсказки для переменных и функций
-            this.providers.forEach(provider => {
-                const suggestions = provider.getSuggestions(currentWord);
-                // Фильтруем ненужные подсказки
-                const filteredSuggestions = suggestions.filter(s =>
-                    !s.type.includes('include') &&
-                    s.matchText.toLowerCase().startsWith(currentWord.toLowerCase())
-                );
-                this.currentSuggestions.push(...filteredSuggestions);
-            });
-        }
-
-        // Убираем дубликаты
-        this.currentSuggestions = this.removeDuplicateSuggestions(this.currentSuggestions);
+        const suggestions = this.completion.getWordSuggestions?.(currentWord, editor) || [];
+        this.currentSuggestions = this.removeDuplicateSuggestions(suggestions.slice());
         this.sortSuggestions(currentWord);
-
-        console.log(`Found ${this.currentSuggestions.length} suggestions`);
 
         if (this.currentSuggestions.length === 0) {
             this.hide();
@@ -180,66 +70,9 @@ handleIncludeAutocomplete(textBeforeCursor, editor) {
         this.positionContainer(editor);
     }
 
-  getMethodSuggestions(objectName, methodPart) {
-    console.log(`=== AUTCOMPLETE DEBUG ===`);
-    console.log(`Searching methods for: ${objectName}.${methodPart}`);
-    console.log(`Object name: "${objectName}", Method part: "${methodPart}"`);
-
-    const suggestions = [];
-
-    // 1. Проверяем встроенные объекты
-    const coreProvider = this.providers.find(p => p instanceof CoreArduinoProvider);
-    if (coreProvider && coreProvider.isBuiltInObject) {
-        if (coreProvider.isBuiltInObject(objectName)) {
-            const methods = coreProvider.getMethodSuggestions(objectName, methodPart);
-            console.log(`Found ${methods.length} core methods for ${objectName}`);
-            suggestions.push(...methods);
-        }
+    getMethodSuggestions(objectName, methodPart) {
+        return this.completion.getMemberSuggestions?.(objectName, methodPart) || [];
     }
-
-    // 2. Проверяем пользовательские переменные
-    const userProvider = this.providers.find(p => p instanceof UserCodeProvider);
-    if (userProvider) {
-        const variableType = userProvider.getVariableType(objectName);
-        console.log(`Variable ${objectName} type: ${variableType}`);
-
-        if (variableType) {
-            if (variableType === 'String') {
-                const stringMethods = coreProvider.getMethodSuggestions('String', methodPart);
-                suggestions.push(...stringMethods);
-                console.log(`Found ${stringMethods.length} String methods`);
-            } else {
-                console.log(`Variable ${objectName} is of type: ${variableType}`);
-
-                // Ищем методы в библиотечном провайдере для конкретного типа
-                const dynamicProvider = this.providers.find(p => p instanceof EnhancedDynamicLibraryProvider);
-                if (dynamicProvider) {
-                    const methods = dynamicProvider.getMethodSuggestions(variableType, methodPart);
-                    console.log(`Found ${methods.length} library methods for class ${variableType}`);
-                    suggestions.push(...methods);
-                }
-            }
-        }
-    }
-
-    // 3. Проверяем библиотечные классы напрямую
-    const dynamicProvider = this.providers.find(p => p instanceof EnhancedDynamicLibraryProvider);
-    if (dynamicProvider && dynamicProvider.isLibraryClass) {
-        if (dynamicProvider.isLibraryClass(objectName)) {
-            const libraryName = dynamicProvider.getClassLibrary(objectName);
-            console.log(`Class ${objectName} belongs to library: ${libraryName}`);
-
-            const methods = dynamicProvider.getMethodSuggestions(objectName, methodPart);
-            console.log(`Found ${methods.length} direct library methods for ${objectName}`);
-            suggestions.push(...methods);
-        }
-    }
-
-    console.log(`Total suggestions for ${objectName}.${methodPart}: ${suggestions.length}`);
-    console.log(`=== END DEBUG ===`);
-
-    return suggestions;
-}
 
     removeDuplicateSuggestions(suggestions) {
         const seen = new Set();
@@ -268,9 +101,9 @@ handleIncludeAutocomplete(textBeforeCursor, editor) {
     tryExpandSnippet(editor) {
         const word = this.getCurrentWord();
         if (!word || word.includes('.')) return false;
-        const snippet = this.completionProvider.getSnippetByPrefix(word);
+        const snippet = this.completion.getSnippetByPrefix?.(word);
         if (!snippet) return false;
-        const suggestion = this.completionProvider.getSuggestionForSnippet(snippet);
+        const suggestion = this.completion.getSuggestionForSnippet?.(snippet);
         if (!suggestion) return false;
         this.applySuggestion(suggestion, word);
         return true;
@@ -337,11 +170,19 @@ handleIncludeAutocomplete(textBeforeCursor, editor) {
             const textBeforeCursor = editor.value.substring(0, cursorPos);
             const textAfterCursor = editor.value.substring(cursorPos);
 
-            console.log(`Applying suggestion: ${suggestion.insertText} for word: ${currentWord}`);
-
-            // ОСОБАЯ ОБРАБОТКА ДЛЯ INCLUDE
-            if (suggestion.type === 'include') {
-                this.applyIncludeSuggestion(editor, suggestion, textBeforeCursor, textAfterCursor, cursorPos);
+            // Языковой профиль может сам применить нестандартную подстановку:
+            // например, Arduino заменяет директиву #include целиком.
+            if (this.completion.applySuggestion?.({
+                suggestion,
+                currentWord,
+                editor,
+                textBeforeCursor,
+                textAfterCursor,
+                cursorPos
+            })) {
+                this.refreshEditor();
+                this.hide();
+                editor.focus();
                 return;
             }
 
@@ -407,43 +248,6 @@ handleIncludeAutocomplete(textBeforeCursor, editor) {
                 text: text.replace(/\n/g, `\n${baseIndent}`),
                 cursor: cursor + newlinesBeforeCursor * baseIndent.length
             };
-        }
-
-        // НОВЫЙ МЕТОД для обработки include подсказок
-        applyIncludeSuggestion(editor, suggestion, textBeforeCursor, textAfterCursor, cursorPos) {
-            console.log('Applying include suggestion:', suggestion);
-
-            // Ищем начало директивы include
-            const includeMatch = textBeforeCursor.match(/(#include\s*[<"][^<">]*)$/);
-
-            if (includeMatch) {
-                // Заменяем всю директиву include
-                const includeStart = cursorPos - includeMatch[1].length;
-                editor.value = textBeforeCursor.substring(0, includeStart) +
-                              suggestion.insertText +
-                              textAfterCursor;
-
-                editor.selectionStart = editor.selectionEnd = includeStart + suggestion.insertText.length;
-            } else {
-                // Если не нашли полную директиву, ищем только #include
-                const hashIncludeMatch = textBeforeCursor.match(/(#include\s*)$/);
-                if (hashIncludeMatch) {
-                    const includeStart = cursorPos - hashIncludeMatch[1].length;
-                    editor.value = textBeforeCursor.substring(0, includeStart) +
-                                  suggestion.insertText +
-                                  textAfterCursor;
-
-                    editor.selectionStart = editor.selectionEnd = includeStart + suggestion.insertText.length;
-                } else {
-                    // Fallback: вставляем в текущую позицию
-                    editor.value = textBeforeCursor + suggestion.insertText + textAfterCursor;
-                    editor.selectionStart = editor.selectionEnd = cursorPos + suggestion.insertText.length;
-                }
-            }
-
-            this.refreshEditor();
-            this.hide();
-            editor.focus();
         }
 
     refreshEditor() {
@@ -579,7 +383,9 @@ handleIncludeAutocomplete(textBeforeCursor, editor) {
 
         const cursorPos = editor.selectionStart;
         const textBeforeCursor = editor.value.substring(0, cursorPos);
-
+        if (this.completion.getCurrentWord) {
+            return this.completion.getCurrentWord(textBeforeCursor);
+        }
         const matches = textBeforeCursor.match(/([\w.]+\.\w*|\w*)$/);
         return matches ? matches[0] : '';
     }
@@ -605,10 +411,8 @@ handleIncludeAutocomplete(textBeforeCursor, editor) {
     destroy() {
         this.hide();
         this.container.remove();
-        this.providers.forEach((provider) => provider.destroy?.());
+        this.completion?.destroy?.();
         this.providers = [];
-        this.libraryProvider = null;
-        this.completionProvider = null;
+        this.completion = null;
     }
 }
-

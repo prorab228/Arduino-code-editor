@@ -1,9 +1,16 @@
 # Редактор кода КонтрКОД
 
-Самостоятельный редактор Arduino-кода: подсветка синтаксиса, нумерация строк,
-автозакрытие скобок, автодополнение, сниппеты, проверка ошибок, навигация по ним,
-поиск/замена, форматирование, мультикурсор, внешние ошибки интерпретатора,
-точки останова, включаемые ошибки/нижняя строка и внешняя подсветка строки.
+Самостоятельный редактор кода с явными языковыми профилями. В поставку входят
+профиль **Arduino** (по умолчанию) и профиль **MicroPython**. Профиль выбирает
+подсветку, автодополнение, сниппеты, проверки, форматтер и правила отступов;
+общий интерфейс редактора от языка не зависит. Встроенные языки описаны
+JSON-манифестами и собираются общей фабрикой; новый язык можно подключить
+файлами, не меняя `CodeEditor` и общие менеджеры.
+
+Общие возможности: подсветка синтаксиса, нумерация строк, автозакрытие скобок,
+автодополнение, сниппеты, проверка кода, навигация по ошибкам, поиск/замена,
+мультикурсор, внешние ошибки интерпретатора, точки останова, включаемые
+ошибки/нижняя строка и внешняя подсветка строки.
 Не зависит от `appContext`, `Dialog`, `platform`
 и конкретных `id` элементов.
 
@@ -12,18 +19,33 @@
 ## Состав
 
 ```text
-index.html                   автономная демонстрация
+index.html                   демонстрация профиля Arduino
+micropython.html             демонстрация профиля MicroPython
 CodeEditorPreview.gif        анимированное превью редактора
 demo.css                     стили демонстрационной страницы
 code-editor.css              стили редактора и его тёмная/светлая темы
-snippets.json                встроенные сниппеты setup/loop/for/if/…
+languages/
+    index.json               индекс загружаемых языковых манифестов
+    arduino/
+        language.json        описание Arduino
+        snippets.json        сниппеты Arduino
+    micropython/
+        language.json        описание MicroPython
+        api.json             справочник общих API MicroPython
+        snippets.json        сниппеты MicroPython
 examples/
     custom-completions.json  пример дополнительного файла подсказок
+tests/
+    profiles.html            браузерная страница проверок без зависимостей
+    profiles.js              сценарии языков, загрузчика и плагинов
+    fixtures/
+        minilang/            новый язык только из JSON-файлов
+        pluginlang/          язык с JS-плагинами рядом с манифестом
 LICENSE                      MIT
 src/
     index.js                 публичные экспорты
-    codeEditor.js            CodeEditor и CodeEditor.mount()
-    autocompleteManager.js   подсказки, включая библиотеки Arduino
+    codeEditor.js            CodeEditor, mount() и mountAsync()
+    autocompleteManager.js   общее окно подсказок, делегирует поиск профилю
     completionProvider.js    JSON-сниппеты и customCompletions
     codeFormatter.js         встроенный форматтер
     editHistory.js           внутренняя история undo/redo
@@ -31,6 +53,19 @@ src/
     multiCursor.js           дополнительные каретки
     textGeometry.js          геометрия текста для overlay-слоёв
     autoBracketHandler.js    автозакрытие скобок
+    languages/
+        index.js             публичный вход и автозагрузка встроенных JSON-языков
+        registry.js          реестр загруженных профилей
+        defineLanguage.js    общая фабрика «описание → профиль»
+        loader.js            fetch манифестов, каталогов и import плагинов
+        engines.js           встроенные движки и их имена для JSON
+        arduinoCompletion.js автодополнение Arduino/C++ и библиотек
+        micropythonCompletion.js  контекст подсказок MicroPython
+        micropythonUserCodeProvider.js подсказки по коду пользователя
+        micropythonSyntax.js лексер и структурная диагностика MicroPython
+        catalogProvider.js   универсальный провайдер по JSON-каталогу
+        catalogCompletion.js стратегия языка без собственного кода
+        indentationEditing.js Enter/Tab/Shift+Tab для языков с отступами
     coreArduinoProvider.js   подсказки по API Arduino
     userCodeProvider.js      подсказки по коду пользователя
     EnhancedDynamicLibraryProvider.js
@@ -60,6 +95,24 @@ src/
 
     const editor = CodeEditor.mount(document.getElementById('editorHost'), {
         value: 'void setup() {\n  pinMode(13, OUTPUT);\n}\n'
+    });
+</script>
+```
+
+Для MicroPython достаточно подключить `code-editor.css` и `highlight.min.js`:
+грамматика Python уже входит в поставляемую сборку highlight.js, а профиль
+сам выбирает её для подсветки. Встроенные профили загружаются из
+`languages/index.json` при импорте библиотеки; грамматику `arduino.min.js`
+загрузчик при необходимости подключит сам из `highlightScripts` манифеста.
+
+```html
+<div id="editorHost"></div>
+<script type="module">
+    import { CodeEditor } from './src/index.js';
+
+    const editor = CodeEditor.mount(document.getElementById('editorHost'), {
+        language: 'micropython',
+        value: 'from machine import Pin\nled = Pin(2, Pin.OUT)\nled.on()\n'
     });
 </script>
 ```
@@ -94,18 +147,18 @@ editor.setValue('void setup() {}');
 | `editor`, `preview`, `statusBar` | Готовые DOM-элементы. `statusBar: false` не создаёт статусную строку. |
 | `showErrors` | Показывать маркеры и подсказки ошибок. По умолчанию `true`. |
 | `showStatusBar` | Показывать нижнюю строку. По умолчанию `true`. |
-| `language` | Язык highlight.js, по умолчанию `arduino`. |
-| `highlight(code, language)` | Собственная функция подсветки вместо глобального `hljs`. |
+| `language` | Идентификатор языкового профиля: `arduino` (по умолчанию) или `micropython`. Незнакомый идентификатор включает только подсветку. |
+| `highlight(code, highlightLanguage)` | Собственная функция подсветки вместо глобального `hljs`. Второй аргумент — грамматика профиля: `arduino` или `python` для MicroPython. |
 | `alert(html, title)` | Диалог для справки по ошибкам. Если не задан, используется `alert()`. |
 | `platform`, `capabilities` | Адаптер платформы хоста для сканирования библиотек Arduino. Необязательно. |
 | `resolveProjectPath()` | Путь проекта для поиска библиотек. Необязательно. |
 | `autoBrackets` | `false` отключает автозакрытие скобок. |
 | `toolbar` | Встроенное полупрозрачное облачко с кнопками-иконками форматирования, поиска и копирования. По умолчанию `true`; `false` скрывает его. |
 | `onCopyResult({ copied, reason, error })` | Необязательный колбэк результата копирования; `reason` — `empty` или `error`. |
-| `indentSize` | Размер отступа форматтера, Tab/Enter и мультикурсора, по умолчанию `2`. |
+| `indentSize` | Размер отступа Tab/Enter, сниппетов, мультикурсора и форматтера Arduino. По умолчанию берётся из профиля: `2` для Arduino, `4` для MicroPython. |
 | `completionFiles` | Массив дополнительных JSON-файлов со сниппетами и подсказками. |
 | `customCompletions` | Массив `[{ label, detail, insertText }]` без адаптера платформы. |
-| `includeDefaultSnippets` | `false` отключает встроенный `snippets.json`. |
+| `includeDefaultSnippets` | `false` отключает встроенный набор сниппетов текущего профиля. |
 | `breakpoints` | Показывать точки останова в gutter. По умолчанию `true`; `false` скрывает их и отключает клики. |
 | `onBreakpointsChange(breakpoints, editor)` | Колбэк после изменения набора точек останова. |
 
@@ -126,23 +179,170 @@ editor.setValue('void setup() {}');
 - `setBreakpointsEnabled(enabled)`, `isBreakpointsEnabled()` — включить/выключить gutter и клики.
 - `setHighlightedLine(line, { reveal = true })` — подсветить строку извне.
 - `clearHighlightedLine()`, `getHighlightedLine()` — снять/получить подсветку строки.
-- `format()` — отформатировать весь код; возвращает `true`, если текст изменился.
+- `format()` — отформатировать весь код форматтером профиля; возвращает `true`,
+  если текст изменился. Для MicroPython и профиля «только подсветка» возвращает
+  `false` и не меняет текст.
 - `copyCode()` — скопировать текущий код в буфер обмена; возвращает `Promise<boolean>`.
 - `openFind()`, `openReplace()`, `closeFind()` — управлять панелью поиска.
 - `findNext()`, `findPrevious()` — перейти к следующему/предыдущему совпадению.
 - `showErrorHelp()` — показать справку по навигации.
 - `destroy()` — снять обработчики и удалить созданные библиотекой элементы.
 - `CodeEditor.mount(container, options)` — создать редактор вместе с разметкой.
+- `CodeEditor.mountAsync(container, { languageUrl, ...options })` — загрузить
+  манифест по URL и сразу создать редактор; без `languageUrl` работает как `mount()`.
 - `AutoBracketHandler` экспортируется отдельно, если нужно использовать
   автозакрытие скобок без редактора.
 - `CodeFormatter` и `formatArduinoCode()` экспортируются для форматирования
   текста без редактора.
+- `getLanguageProfile(id)`, `hasLanguageProfile(id)`, `listLanguageProfiles()` —
+  доступ к реестру уже загруженных языков.
+- `defineLanguage(definition, plugins?)` — общая фабрика описания языка.
+- `loadLanguage(url)` — загрузить один `language.json`.
+- `loadLanguages(indexUrl = встроенный индекс)` — загрузить языки из индекса.
+- `registerLanguageProfile(profile)` — низкоуровневая регистрация готового
+  профиля для нестандартных случаев.
+
+## Языковые профили и подключение языков
+
+Профиль собирается общей фабрикой `defineLanguage()` из JSON-совместимого
+описания и, если нужно, плагинов. Встроенные Arduino и MicroPython лежат в
+`languages/` и загружаются из своих `language.json` автоматически при импорте
+библиотеки: импорт ждёт завершения этой загрузки, а после неё
+`CodeEditor.mount()` остаётся синхронным. Фабрика
+выполняется один раз, а каждый редактор получает собственные экземпляры
+состоятельных сервисов: провайдеров подсказок, проверки и правил ввода.
+
+Встроенные языки собраны так:
+
+| Профиль | Подсветка | Подсказки | Сниппеты | Проверка | Форматтер |
+| --- | --- | --- | --- | --- | --- |
+| `arduino` | грамматика `arduino` | движок `arduino`: Arduino API, C++-символы, библиотеки через `platform` | `languages/arduino/snippets.json` | движок `arduino` | `arduinoCpp` |
+| `micropython` | грамматика `python` | движок `python`: общие API и пользовательские символы | `languages/micropython/snippets.json` | `pythonStructural` | `null` — отключён |
+| другой id грамматики highlight.js | соответствующая грамматика | пустой каталог; работают `completionFiles` и `customCompletions` | нет | нет | отключён |
+
+Если для указанного `language` нет ни загруженного профиля, ни грамматики
+highlight.js, `CodeEditor.mount()` выбрасывает ошибку с подсказкой загрузить
+манифест. Резервный режим «только подсветка» остаётся для грамматик, которые
+уже есть в highlight.js, но отдельного языкового описания для них нет.
+
+### Добавить новый язык файлами
+
+Минимальный язык без собственного кода:
+
+```text
+languages/minilang/
+    language.json
+    api.json
+    snippets.json
+```
+
+```json
+{
+  "id": "minilang",
+  "displayName": "MiniLang",
+  "highlightLanguage": "javascript",
+  "indent": { "size": 2 },
+  "completion": {
+    "engine": "catalog",
+    "catalog": "./api.json",
+    "snippets": "./snippets.json"
+  }
+}
+```
+
+`api.json` содержит массивы `keywords` и `builtins`, а также объекты `modules`
+и `classMembers`. Формат показан в
+`tests/fixtures/minilang/api.json`. `snippets.json` имеет тот же формат, что и
+у встроенных языков. Если грамматики highlight.js ещё нет, в манифест
+добавляется `"highlightScripts": ["./grammar/minilang.min.js"]`; скрипты
+загружаются относительно URL манифеста. Если поле не указано, фабрика сама
+подставляет безопасные значения: нет проверок, форматтер отключён, ввод без
+специальных правил, закрываются только стандартные пары скобок.
+
+Язык из папки подключается одной из команд:
+
+```js
+import { CodeEditor, loadLanguage, loadLanguages } from './src/index.js';
+
+// Один язык: загрузка и синхронное монтирование.
+await loadLanguage('./languages/minilang/language.json');
+const editor = CodeEditor.mount(host, { language: 'minilang', value: code });
+
+// Либо сразу получить редактор.
+const second = await CodeEditor.mountAsync(host, {
+    languageUrl: './languages/minilang/language.json',
+    value: code
+});
+```
+
+Чтобы язык загружался вместе с остальными, его манифест добавляется в
+`languages/index.json`. Можно также передать свой индекс:
+`await loadLanguages('./languages/custom-index.json')`. Индекс имеет формат
+`{ "languages": ["./minilang/language.json"] }`. Браузер не умеет перечислять
+файлы статического каталога, поэтому индекс или прямой вызов загрузчика нужен
+обязательно. Загрузчик кеширует манифесты по URL и умеет перечитывать их через
+`{ force: true }`.
+
+Универсальный движок `catalog` не разбирает строки и комментарии нового языка:
+его подсказки работают по каталогу и сниппетам. Для проверок, форматирования
+или нестандартных правил ввода нужен код плагина.
+
+### Плагины рядом с манифестом
+
+Встроенные движки выбираются по имени в полях `completion`, `diagnostics`,
+`formatter`, `editing`: `completion` — `arduino`, `python`, `catalog`;
+`diagnostics` — `arduino`, `pythonStructural`, `none`; `formatter` — `arduinoCpp`,
+`none`; `editing` — `brace`, `pythonIndent`, `indent`.
+
+Вместо имени можно указать модуль рядом с `language.json`:
+
+```json
+{
+  "diagnostics": { "module": "./diagnostics.js", "export": "createDiagnostics" },
+  "formatter": { "module": "./formatter.js", "export": "createFormatter" },
+  "editing": { "module": "./editing.js", "export": "createEditing" },
+  "completion": { "module": "./completion.js", "export": "createCompletion" }
+}
+```
+
+Загрузчик импортирует модуль относительно манифеста. Экспортируемая функция
+получает контекст редактора и конфигурацию поля (например, `indentSize` для
+`editing`) и возвращает сервис того же вида, что и встроенный движок. Пример
+всех трёх видов плагинов — в `tests/fixtures/pluginlang/`. Это обычные файлы
+языка, ядро редактора для них менять не нужно. Манифесты и плагины должны
+поставляться с того же доверенного сервера: плагин — это исполняемый
+JavaScript-модуль, как и любой подключаемый скрипт страницы.
+
+Для MicroPython не используется C++-проверка Arduino: встроенная диагностика
+сообщает только о незакрытых скобках и строках (включая тройные) и об
+очевидном пропущенном двоеточии после заголовка блока. Это не полноценный
+парсер Python; точные ошибки компиляции следует передавать от реального
+интерпретатора через `setExternalErrors()`. Справочник подсказок содержит
+общие имена MicroPython и не учитывает различия портов и плат.
+Подсказки по членам работают для модулей из справочника, его классов и простых
+присваиваний вида `led = Pin(2, Pin.OUT)`; полноценного вывода типов и анализа
+области видимости здесь нет.
+
+Для MicroPython действуют четыре пробела по умолчанию, Enter после строки с
+двоеточием добавляет уровень отступа, Tab/Shift+Tab работают по выделенным
+строкам. Автоматически закрываются только скобки: кавычки не автозакрываются,
+чтобы не ломать ввод тройных строк `"""…"""` и `'''…'''`. `indentSize` может
+переопределить размер отступа. У экземпляра доступны `editor.language` (id профиля),
+`editor.highlightLanguage` (имя грамматики highlight.js) и
+`editor.languageProfile`.
+
+`defineLanguage(definition, plugins?)` доступна для хостов, которые получают
+описание не через HTTP, а также для тестов. Низкоуровневый
+`registerLanguageProfile(profile)` остаётся для готовых нестандартных профилей.
+Список имён встроенных движков экспортируется как `ENGINES`.
 
 ## Сниппеты и пользовательские подсказки
 
-Встроенный `snippets.json` содержит `setup`, `loop`, `for`, `if`, `ifelse`,
-`while`, `switch`, `function` и `serial`. Сниппет вставляется по `Tab` при
-точном совпадении набранного префикса. Сниппеты также показываются в списке
+У каждого профиля свой встроенный набор: Arduino использует `languages/arduino/snippets.json`
+(`setup`, `loop`, `for`, `if`, `ifelse`, `while`, `switch`, `function`,
+`serial`), MicroPython — `languages/micropython/snippets.json` (`def`, `class`, `if`,
+`for`, `while`, `try`, `with`, `pin`, `import`). Сниппет вставляется по `Tab`
+при точном совпадении набранного префикса. Сниппеты также показываются в списке
 автодополнения с типом «сниппет» и имеют приоритет над обычными подсказками.
 
 Формат файла:
@@ -193,12 +393,14 @@ const editor = CodeEditor.mount(host, {
 
 Подсказки по установленным библиотекам Arduino по-прежнему подключаются через
 адаптер `platform`. Без адаптера работают встроенный API, код пользователя,
-`completionFiles` и `customCompletions`.
+`completionFiles` и `customCompletions`. Эти два пользовательских источника
+работают в любом профиле, включая MicroPython и резервный «только подсветка».
 
 ## Форматирование
 
-Кнопка с иконкой форматирования и сочетание **Shift+Alt+F** запускают встроенный форматтер.
-Он не использует clang-format и внешние файлы, поэтому работает офлайн:
+В профиле Arduino кнопка с иконкой форматирования и сочетание **Shift+Alt+F**
+запускают встроенный форматтер. Он не использует clang-format и внешние файлы,
+поэтому работает офлайн:
 
 - выравнивает отступы по вложенности `{}` / `()` / `[]`;
 - не трогает содержимое строк, символов и комментариев;
@@ -211,6 +413,12 @@ const editor = CodeEditor.mount(host, {
 Форматирование сохраняет число строк и пересчитывает позицию курсора/выделения.
 Для `readOnly` операция ничего не делает. Результат отменяется одной командой
 `Ctrl+Z`.
+
+Этот форматтер предназначен только для C++-подобных блоков. Для MicroPython
+автоформатирование отключено: кнопка недоступна, `format()` возвращает `false`,
+а текст не меняется. Профиль «только подсветка» также не форматирует чужой код.
+Полноценный Python-форматтер — отдельная задача; запускать C++-правила на
+значимых отступах Python нельзя.
 
 ## Поиск и замена
 
@@ -236,8 +444,9 @@ const editor = CodeEditor.mount(host, {
   применяются ко всем кареткам;
 - каретки отображаются отдельным layer-слоем и синхронизируются со скроллом
   и изменением размера;
-- после `Enter` сохраняется текущий отступ, а после строки с `{` он
-  увеличивается;
+- после `Enter` сохраняется текущий отступ; в Arduino он увеличивается после
+  строки с `{`, в MicroPython — после строки с `:`; профиль передаёт это
+  правило менеджеру мультикурсора;
 - навигационные клавиши (стрелки, Home/End, PageUp/PageDown) сворачивают
   дополнительные каретки, чтобы не оставлять устаревшие позиции.
 
@@ -394,22 +603,34 @@ const editor = new CodeEditor({
 `platform.invoke('scan-libraries', path)` и
 `platform.invoke('parse-library', { libraryName, librariesPath })` при
 `capabilities.libraryScan === true`. Без адаптера редактор работает, но
-подсказки ограничены встроенным API, `snippets.json`, `completionFiles`,
+подсказки ограничены встроенным API и сниппетами Arduino, `completionFiles`,
 `customCompletions` и кодом пользователя.
 
 ## Демонстрация
 
-Откройте `index.html` через любой статический сервер из корня библиотеки.
-В составе КонтрКОД также работает основной dev-server:
+Откройте `index.html` (Arduino) или `micropython.html` (MicroPython) через любой
+статический сервер из корня библиотеки. В составе КонтрКОД также работает
+основной dev-server:
 
 ```bash
 npm run dev
 # открыть http://127.0.0.1:5500/kontrLibs/code-editor/
 ```
 
-В демонстрации подключаются только файлы библиотеки, без модулей приложения.
-На странице есть переключатели ошибок, нижней строки и точек останова,
+В демонстрациях подключаются только файлы библиотеки, без модулей приложения.
+На странице Arduino есть переключатели ошибок, нижней строки и точек останова,
 кнопки внешней подсветки строки и примеры дополнительных файлов/подсказок.
+На странице MicroPython — переключатели ошибок/нижней строки и два образца:
+корректный и с ошибками.
+
+Браузерные проверки профилей открываются по адресу `tests/profiles.html` через
+тот же локальный сервер. Страница не требует Node-пакетов: она последовательно
+монтирует редакторы и показывает результат каждого сценария, а итог доступен
+в `window.__profileTestResults`. Для проверки также подходит любой статический
+сервер с отключённым кэшированием ES-модулей на время разработки. В проверках
+есть два тестовых языка: `tests/fixtures/minilang/` подключается только
+JSON-файлами и сниппетами, а `tests/fixtures/pluginlang/` — манифестом и
+тремя JS-плагинами рядом с ним.
 
 ## Интеграция в КонтрКОД
 
@@ -429,8 +650,10 @@ npm run dev
 и окна Симулятора сохраняется нативный undo/redo Chromium.
 
 Для Симулятора достаточно скопировать папку `vendor/code-editor/`
-(вместе с `snippets.json` и `vendor/highlight/`) и использовать
-`CodeEditor.mount()` в контейнере модального окна. Если Симулятор запускается
+(вместе с `languages/` и `vendor/highlight/`) и использовать
+`CodeEditor.mount()` в контейнере модального окна. Языковые манифесты, каталоги
+и плагины загружаются по HTTP, поэтому страницу нужно открывать через сервер,
+а не напрямую через `file://`. Если Симулятор запускается
 собственным dev-server с корнем `simulator/`, библиотека должна находиться
 внутри этого корня либо сервер должен отдавать путь `../kontrLibs`.
 В настройках Симулятора переключатель точек останова сохраняется в

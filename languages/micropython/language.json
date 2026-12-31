@@ -1,0 +1,18 @@
+{
+  "id": "micropython",
+  "displayName": "MicroPython",
+  "highlightLanguage": "python",
+  "indent": { "size": 4 },
+  "completion": {
+    "engine": "python",
+    "catalog": "./api.json",
+    "snippets": "./snippets.json"
+  },
+  "diagnostics": "pythonStructural",
+  "formatter": null,
+  "editing": "pythonIndent",
+  "autoBrackets": {
+    "pairs": { "(": ")", "[": "]", "{": "}" },
+    "backspacePairs": { "(": ")", "[": "]", "{": "}" }
+  }
+}

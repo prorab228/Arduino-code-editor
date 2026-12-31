@@ -19,6 +19,13 @@ export class MultiCursorManager {
             ? Math.min(8, Math.trunc(indentSize))
             : 2;
         this.indentString = ' '.repeat(this.indentSize);
+        // Языковой профиль решает, нужен ли дополнительный отступ после Enter.
+        // Без переданного обработчика сохраняется прежнее поведение Arduino.
+        this.getExtraIndent = typeof options.getExtraIndent === 'function'
+            ? options.getExtraIndent
+            : ({ linePrefix, indentString }) => (
+                linePrefix.trimEnd().endsWith('{') ? indentString : ''
+            );
         this.positions = [];
         this._abort = new AbortController();
         this._applying = false;
@@ -139,7 +146,8 @@ export class MultiCursorManager {
 
         if (event.key === 'Tab') {
             if (event.shiftKey) {
-                // Отступ назад — операция над строками; отдаём её TabManager.
+                // Отступ назад — операция над строками; отдаём её менеджеру
+                // отступов выбранного языкового профиля.
                 this.clear();
                 return false;
             }
@@ -267,8 +275,17 @@ export class MultiCursorManager {
         const value = this.editor.value;
         const lineStart = position === 0 ? 0 : value.lastIndexOf('\n', position - 1) + 1;
         const linePrefix = value.slice(lineStart, position);
-        const baseIndent = (value.slice(lineStart).match(/^[ \t]*/) || [''])[0];
-        const extraIndent = linePrefix.trimEnd().endsWith('{') ? this.indentString : '';
+        const line = value.slice(lineStart);
+        const baseIndent = (line.match(/^[ \t]*/) || [''])[0];
+        const extraIndent = this.getExtraIndent({
+            value,
+            position,
+            lineStart,
+            linePrefix,
+            baseIndent,
+            textBeforeCursor: value.slice(0, position),
+            indentString: this.indentString
+        }) || '';
         return `\n${baseIndent}${extraIndent}`;
     }
 

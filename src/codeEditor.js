@@ -1,12 +1,12 @@
 // --- ES module imports
 import { AutocompleteManager } from './autocompleteManager.js';
-import { TabManager } from './tabManager.js';
 import { ErrorHighlighter } from './ErrorHighlighter.js';
 import { AutoBracketHandler } from './autoBracketHandler.js';
-import { CodeFormatter, mapOffsetThroughFormat } from './codeFormatter.js';
+import { mapOffsetThroughFormat } from './codeFormatter.js';
 import { EditHistory } from './editHistory.js';
 import { SearchReplacePanel } from './searchReplace.js';
 import { MultiCursorManager } from './multiCursor.js';
+import { getLanguageProfile, loadLanguage } from './languages/index.js';
 
 const resolveElement = (target, fallbackSelector) => {
     if (target === null || target === false) return null;
@@ -14,6 +14,13 @@ const resolveElement = (target, fallbackSelector) => {
         return typeof target === 'string' ? document.querySelector(target) : target;
     }
     return fallbackSelector ? document.querySelector(fallbackSelector) : null;
+};
+
+const normalizeIndentSize = (value, fallback) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0
+        ? Math.min(8, Math.trunc(parsed))
+        : fallback;
 };
 
 // Встроенные иконки панели действий. SVG, а не шрифтовые иконки: библиотека
@@ -47,7 +54,7 @@ const TOOLBAR_ICONS = {
     </svg>`
 };
 
-// Редактор кода Arduino: подсветка, номера строк, автодополнение и проверки.
+// Редактор кода с подключаемыми языковыми профилями.
 // Хост передаёт DOM-элементы и (при необходимости) платформенный адаптер.
 export class CodeEditor {
     constructor(options = {}) {
@@ -62,7 +69,9 @@ export class CodeEditor {
             throw new Error('CodeEditor: textarea element is required');
         }
 
-        this.language = options.language || 'arduino';
+        this.languageProfile = getLanguageProfile(options.language || 'arduino');
+        this.language = this.languageProfile.id;
+        this.highlightLanguage = this.languageProfile.highlightLanguage || this.language;
         this.highlighter = typeof options.highlight === 'function' ? options.highlight : null;
         this.alert = typeof options.alert === 'function' ? options.alert : null;
         this.platform = options.platform || null;
@@ -98,7 +107,14 @@ export class CodeEditor {
         this._pendingExternalErrors = new Map();
         this._breakpoints = new Set();
         this.wrapper = null;
-        this.formatter = new CodeFormatter({ indentSize: options.indentSize });
+        this.indentSize = normalizeIndentSize(
+            options.indentSize,
+            this.languageProfile.defaultIndentSize || 2
+        );
+        this.formatter = this.languageProfile.createFormatter?.({
+            indentSize: this.indentSize,
+            language: this.language
+        }) || null;
         this.history = new EditHistory();
         this.searchPanel = null;
         this.multiCursor = null;
@@ -109,10 +125,15 @@ export class CodeEditor {
 
         this.ensurePreview();
         this.autoBracket = this.useAutoBrackets
-            ? new AutoBracketHandler({ refresh: () => this.refresh() })
+            ? new AutoBracketHandler({
+                refresh: () => this.refresh(),
+                ...(this.languageProfile.getAutoBracketOptions?.() || {})
+            })
             : null;
         this.autocomplete = new AutocompleteManager({
             editor: this.editor,
+            profile: this.languageProfile,
+            language: this.language,
             onChange: () => this.commitProgrammaticEdit({ source: 'completion' }),
             resolveProjectPath: this.resolveProjectPath,
             platform: this.platform,
@@ -121,11 +142,18 @@ export class CodeEditor {
             customCompletions: this.customCompletions,
             includeDefaultSnippets: this.includeDefaultSnippets
         });
-        this.tabManager = new TabManager({ indentSize: this.formatter.indentSize });
+        this.tabManager = this.languageProfile.createEditing({
+            indentSize: this.indentSize,
+            language: this.language
+        });
         this.errorHighlighter = new ErrorHighlighter({
             statusBar: this.statusBar,
             alert: this.alert,
-            showErrors: this.showErrors
+            showErrors: this.showErrors,
+            diagnostics: this.languageProfile.createDiagnostics({
+                indentSize: this.indentSize,
+                language: this.language
+            })
         });
         this.currentErrorIndex = 0;
         this.lineNumbers = this.createLineNumbers();
@@ -143,7 +171,10 @@ export class CodeEditor {
         this.multiCursor = new MultiCursorManager({
             editor: this.editor,
             container: this.wrapper,
-            indentSize: this.formatter.indentSize,
+            indentSize: this.indentSize,
+            getExtraIndent: typeof this.tabManager.getExtraIndent === 'function'
+                ? this.tabManager.getExtraIndent.bind(this.tabManager)
+                : () => '',
             onChange: ({ source, group } = {}) => this.commitProgrammaticEdit({
                 source: source || 'multi-cursor',
                 group: group || null
@@ -218,6 +249,12 @@ export class CodeEditor {
         formatButton.title = 'Форматировать код (Shift+Alt+F)';
         formatButton.setAttribute('aria-label', 'Форматировать код');
         formatButton.setAttribute('aria-keyshortcuts', 'Shift+Alt+F');
+        if (typeof this.formatter?.format !== 'function') {
+            formatButton.disabled = true;
+            formatButton.title = `Форматирование недоступно для ${this.languageProfile.displayName || this.language}`;
+            formatButton.setAttribute('aria-label', formatButton.title);
+            formatButton.removeAttribute('aria-keyshortcuts');
+        }
 
         const findButton = document.createElement('button');
         findButton.type = 'button';
@@ -297,7 +334,7 @@ export class CodeEditor {
         clearTimeout(this._lineSyncTimer);
         // Пересчитываем после отрисовки: полоса прокрутки textarea
         // может появиться уже после обновления текста.
-        this._lineSyncTimer = setTimeout(() => this.syncLineNumbersScroll(), 0);
+        this._lineSyncTimer = setTimeout(() => this.syncScrollFromEditor(), 0);
     }
 
     syncLineNumbersScroll() {
@@ -309,6 +346,31 @@ export class CodeEditor {
             this.lineNumbers.style.height = `${this.editor.clientHeight}px`;
         }
         this.lineNumbers.scrollTop = this.editor.scrollTop;
+    }
+
+    syncPreviewViewport() {
+        if (!this.preview || !this.editor) return;
+        const width = this.editor.clientWidth;
+        const height = this.editor.clientHeight;
+        if (width <= 0 || height <= 0) return;
+
+        // clientWidth/clientHeight textarea уже исключают её полосы прокрутки.
+        // Preview их не показывает (overflow: hidden), поэтому использовать
+        // offsetWidth/offsetHeight нельзя: его viewport стал бы больше,
+        // а scrollTop на нижнем крае — меньше, чем у textarea.
+        this.preview.style.width = `${width}px`;
+        this.preview.style.height = `${height}px`;
+    }
+
+    syncScrollFromEditor() {
+        if (!this.editor || !this.preview) return;
+        this.syncPreviewViewport();
+        // Textarea — единственный источник позиции прокрутки. Preview только
+        // повторяет её и не должен возвращать scrollTop обратно в textarea.
+        this.preview.scrollTop = this.editor.scrollTop;
+        this.preview.scrollLeft = this.editor.scrollLeft;
+        this.syncLineNumbersScroll();
+        this.syncActiveLineScroll();
     }
 
     setupEventListeners() {
@@ -352,18 +414,7 @@ export class CodeEditor {
 
         // Синхронизация скролла
         this.editor.addEventListener('scroll', () => {
-            this.preview.scrollTop = this.editor.scrollTop;
-            this.preview.scrollLeft = this.editor.scrollLeft;
-            this.preview.style.height = this.editor.offsetHeight + 'px';
-            this.preview.style.width = this.editor.offsetWidth + 'px';
-            this.syncLineNumbersScroll();
-            this.syncActiveLineScroll();
-        }, { signal });
-
-        // Также синхронизируем в обратную сторону (на всякий случай)
-        this.preview.addEventListener('scroll', () => {
-            this.editor.scrollTop = this.preview.scrollTop;
-            this.editor.scrollLeft = this.preview.scrollLeft;
+            this.syncScrollFromEditor();
         }, { signal });
 
         // Обработка клавиш
@@ -374,15 +425,18 @@ export class CodeEditor {
         // Обновление номеров строк при изменении размера
         window.addEventListener('resize', () => {
             this.updateLineNumbers();
+            this.syncScrollFromEditor();
         }, { signal });
 
-        document.addEventListener('click', (e) => {
-            if (!this.editor.contains(e.target) &&
-                this.autocomplete.container &&
-                !this.autocomplete.container.contains(e.target)) {
+        // Подсказка закрывается при любом указателе вне её окна — в том числе
+        // при клике в другое место textarea. Capture-фаза нужна, чтобы
+        // обработчики внутри редактора со stopPropagation не мешали закрытию.
+        document.addEventListener('pointerdown', (e) => {
+            const container = this.autocomplete?.container;
+            if (container && !container.contains(e.target)) {
                 this.autocomplete.hide();
             }
-        }, { signal });
+        }, { signal, capture: true });
 
         // Горячие клавиши для навигации по ошибкам
         document.addEventListener('keydown', (e) => {
@@ -502,6 +556,7 @@ export class CodeEditor {
         this.highlightCode(code);
         this.autocomplete.check(code, this.editor);
         this.updateLineNumbers();
+        this.syncScrollFromEditor();
         this.debouncedErrorCheck(code);
         this.searchPanel?.refresh();
         this.multiCursor?.update();
@@ -709,10 +764,10 @@ export class CodeEditor {
 
         try {
             if (this.highlighter) {
-                highlighted = this.highlighter(code, this.language);
+                highlighted = this.highlighter(code, this.highlightLanguage);
             } else if (globalThis.hljs) {
                 highlighted = globalThis.hljs.highlight(code, {
-                    language: this.language,
+                    language: this.highlightLanguage,
                     ignoreIllegals: true
                 }).value;
             }
@@ -875,6 +930,7 @@ export class CodeEditor {
         const code = this.editor.value;
         this.highlightCode(code);
         this.updateLineNumbers();
+        this.syncScrollFromEditor();
         if (this.debouncedErrorCheck) {
             this.debouncedErrorCheck(code);
         }
@@ -1154,7 +1210,10 @@ export class CodeEditor {
     }
 
     format() {
-        if (!this.editor || this.editor.readOnly || this.editor.disabled) return false;
+        if (!this.editor || this.editor.readOnly || this.editor.disabled
+            || typeof this.formatter?.format !== 'function') {
+            return false;
+        }
         const before = this.editor.value;
         const formatted = this.formatter.format(before);
         if (formatted === before) return false;
@@ -1326,6 +1385,20 @@ export class CodeEditor {
         editor._mountNodes = [wrapper, ...(statusBar ? [statusBar] : [])];
         return editor.init();
     }
+
+    /**
+     * Удобный вариант для языка, манифест которого известен хосту:
+     * загружает его и сразу монтирует редактор. Если язык уже загружен
+     * через loadLanguages(), достаточно синхронного mount().
+     */
+    static async mountAsync(container, options = {}) {
+        if (!options.languageUrl) return this.mount(container, options);
+        const profile = await loadLanguage(options.languageUrl);
+        if (options.language && options.language.toLowerCase() !== profile.id.toLowerCase()) {
+            throw new Error(
+                `CodeEditor: language «${options.language}» не совпадает с id «${profile.id}» из ${options.languageUrl}`
+            );
+        }
+        return this.mount(container, { ...options, language: profile.id });
+    }
 }
-
-
