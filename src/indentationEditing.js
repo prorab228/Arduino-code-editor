@@ -1,7 +1,7 @@
-// Общие правила отступов для языков без фигурных блоков.
-// Конкретный язык сообщает через shouldIndentAfterLine, когда после Enter
-// нужно добавить ещё один уровень. Сам Enter, Tab и Shift+Tab не зависят
-// от Arduino-разбора и работают с пробельными отступами.
+// Общие правила отступов и работы Tab/Shift+Tab. Конкретный язык сообщает
+// через shouldIndentAfterLine, когда после Enter нужно добавить ещё один
+// уровень. Алгоритм не зависит от Arduino-разбора и работает с пробельными
+// отступами; его также использует TabManager для C++-подобных языков.
 export class IndentationEditingStrategy {
     constructor(options = {}) {
         const indentSize = Number(options.indentSize);

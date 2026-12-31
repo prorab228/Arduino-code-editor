@@ -8,19 +8,14 @@ export class AutocompleteManager {
         this.editor = options.editor || null;
         this.onRefresh = typeof options.onRefresh === 'function' ? options.onRefresh : null;
         this.onChange = typeof options.onChange === 'function' ? options.onChange : null;
-        this.resolveProjectPath = typeof options.resolveProjectPath === 'function'
-            ? options.resolveProjectPath
-            : () => '.';
-        this.platform = options.platform || null;
-        this.capabilities = options.capabilities || null;
         this.container = this.createContainer();
         this.isVisible = false;
         this.selectedIndex = 0;
         this.currentSuggestions = [];
-        this.profile = options.profile || getLanguageProfile(options.language || 'arduino');
-        this.completion = this.profile.createCompletion({
+        const profile = options.profile || getLanguageProfile(options.language || 'arduino');
+        this.completion = profile.createCompletion({
             ...options,
-            profile: this.profile
+            profile
         });
         // Открыто для диагностики и обратной совместимости. Сам менеджер
         // не зависит от конкретных классов провайдеров.

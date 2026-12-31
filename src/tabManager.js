@@ -1,15 +1,13 @@
 // --- ES module imports
 import { stripMultilineCommentPrefix } from './codeText.js';
 import { CodeFormatter } from './codeFormatter.js';
+import { IndentationEditingStrategy } from './indentationEditing.js';
 
-// tabManager.js - улучшенная версия с правильной обработкой областей видимости
-export class TabManager {
+// C++-профиль дополняет общий алгоритм отступов логикой Enter для фигурных
+// блоков. Tab/Shift+Tab наследуются из IndentationEditingStrategy без копий.
+export class TabManager extends IndentationEditingStrategy {
     constructor(options = {}) {
-        const indentSize = Number(options.indentSize);
-        this.indentSize = Number.isFinite(indentSize) && indentSize > 0
-            ? Math.min(8, Math.trunc(indentSize))
-            : 2;
-        this.indentString = ' '.repeat(this.indentSize);
+        super({ indentSize: options.indentSize, defaultIndentSize: 2 });
         this.formatter = new CodeFormatter({ indentSize: this.indentSize });
     }
 
@@ -366,56 +364,4 @@ export class TabManager {
     }
 
 
-    // Умное изменение отступов при выделении
-    handleSelectionTab(editor, isShiftTab = false) {
-        const start = editor.selectionStart;
-        const end = editor.selectionEnd;
-        const value = editor.value;
-
-        // Определяем, какие строки попали в выделение
-        const lines = value.split('\n');
-        const beforeSelection = value.substring(0, start);
-        const selectedText = value.substring(start, end);
-
-        const startLine = beforeSelection.split('\n').length - 1;
-        const endLine = startLine + selectedText.split('\n').length - 1;
-
-        // Изменяем отступы для выбранных строк
-        for (let i = startLine; i <= endLine; i++) {
-            if (isShiftTab) {
-                // Удаление отступа
-                if (lines[i].startsWith(this.indentString)) {
-                    lines[i] = lines[i].substring(this.indentString.length);
-                } else if (lines[i].startsWith('  ')) {
-                    lines[i] = lines[i].substring(2);
-                }
-            } else {
-                // Добавление отступа
-                lines[i] = this.indentString + lines[i];
-            }
-        }
-
-        // Обновляем текст
-        const newValue = lines.join('\n');
-        editor.value = newValue;
-
-        // Пересчитываем позицию выделения
-        const newLines = newValue.split('\n');
-        let newStart = 0;
-        let newEnd = 0;
-
-        for (let i = 0; i < startLine; i++) {
-            newStart += newLines[i].length + 1;
-        }
-
-        for (let i = 0; i <= endLine; i++) {
-            newEnd += newLines[i].length + 1;
-        }
-        newEnd--; // Убираем последний перенос строки
-
-        editor.selectionStart = newStart;
-        editor.selectionEnd = newEnd;
-
-        return true;
-    }
 }

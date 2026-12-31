@@ -5,7 +5,7 @@ import { ArduinoCompletionStrategy } from './arduinoCompletion.js';
 import { MicroPythonCompletionStrategy } from './micropythonCompletion.js';
 import { CatalogCompletionStrategy } from './catalogCompletion.js';
 import { MicroPythonDiagnostics, shouldIndentAfterPythonLine } from './micropythonSyntax.js';
-import { IndentationEditingStrategy } from './indentationEditing.js';
+import { IndentationEditingStrategy } from '../indentationEditing.js';
 import { ErrorChecker } from '../ErrorChecker.js';
 import { CodeFormatter } from '../codeFormatter.js';
 import { TabManager } from '../tabManager.js';

@@ -13,7 +13,6 @@ export class ArduinoCompletionStrategy {
             : () => '.';
         this.platform = options.platform || null;
         this.capabilities = options.capabilities || null;
-        this.libraryProviderInitialized = false;
 
         this.completionProvider = new CompletionProvider({
             includeDefaultSnippets: options.includeDefaultSnippets,
@@ -41,10 +40,8 @@ export class ArduinoCompletionStrategy {
             this.providers.push(this.libraryProvider);
 
             await this.libraryProvider.init(this.resolveProjectPath());
-            this.libraryProviderInitialized = true;
         } catch (error) {
             console.warn('CodeEditor: не удалось инициализировать библиотеки Arduino:', error);
-            this.libraryProviderInitialized = true;
         }
     }
 

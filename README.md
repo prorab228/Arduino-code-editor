@@ -65,7 +65,7 @@ src/
         micropythonSyntax.js лексер и структурная диагностика MicroPython
         catalogProvider.js   универсальный провайдер по JSON-каталогу
         catalogCompletion.js стратегия языка без собственного кода
-        indentationEditing.js Enter/Tab/Shift+Tab для языков с отступами
+    indentationEditing.js     общий Enter/Tab/Shift+Tab и отступы
     coreArduinoProvider.js   подсказки по API Arduino
     userCodeProvider.js      подсказки по коду пользователя
     EnhancedDynamicLibraryProvider.js

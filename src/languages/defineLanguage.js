@@ -77,10 +77,7 @@ export function defineLanguage(definition, plugins = {}) {
         highlightLanguage: definition.highlightLanguage.trim(),
         highlightOnly: definition.highlightOnly === true,
         defaultIndentSize,
-        createCompletion: (options = {}) => {
-            if (!factories.completion) return null;
-            return factories.completion(options, completionConfig);
-        },
+        createCompletion: (options = {}) => factories.completion(options, completionConfig),
         createDiagnostics: (context = {}) => {
             if (!factories.diagnostics) return EMPTY_DIAGNOSTICS;
             return factories.diagnostics(context, diagnosticsConfig);

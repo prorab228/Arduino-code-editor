@@ -1,7 +1,7 @@
 import { CompletionProvider } from '../completionProvider.js';
 import { CatalogCompletionProvider } from './catalogProvider.js';
 
-const WORD_AT_CURSOR = /([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*\.?|[A-Za-z_]\w*)$/;
+export const WORD_AT_CURSOR = /([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*\.?|[A-Za-z_]\w*)$/;
 
 // Стратегия для языков, которым достаточно JSON-каталога и сниппетов:
 // без разбора пользовательского кода, импортов и других специальных правил.

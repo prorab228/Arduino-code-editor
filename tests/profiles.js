@@ -341,6 +341,29 @@ test('MicroPython: Enter после двоеточия, Tab, Shift+Tab и ско
     equal(editor.getValue(), '"', 'Кавычка не должна мешать вводу тройной строки');
 });
 
+test('Tab без выделения добавляет отступ и не выделяет строку в Arduino и MicroPython', async () => {
+    for (const language of ['arduino', 'micropython']) {
+        const { editor } = await mount(language, '');
+        const indent = ' '.repeat(editor.indentSize);
+
+        editor.setValue('int x = 1;');
+        editor.editor.setSelectionRange(3, 3);
+        press(editor, 'Tab');
+        equal(editor.getValue(), `int${indent} x = 1;`, `${language}: Tab должен вставить отступ в позицию каретки`);
+        equal(editor.editor.selectionStart, 3 + indent.length);
+        equal(editor.editor.selectionEnd, 3 + indent.length, `${language}: Tab не должен создавать выделение`);
+
+        editor.setValue('a\nb\nc');
+        editor.editor.setSelectionRange(0, 3);
+        press(editor, 'Tab');
+        equal(editor.getValue(), `${indent}a\n${indent}b\nc`);
+        assert(
+            editor.editor.selectionStart < editor.editor.selectionEnd,
+            `${language}: выделенные строки должны оставаться выделенными после Tab`
+        );
+    }
+});
+
 test('MicroPython: внешние ошибки работают независимо от встроенной проверки', async () => {
     const { editor } = await mount('micropython', VALID_MICROPYTHON);
     editor.forceErrorCheck();
